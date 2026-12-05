@@ -31,7 +31,19 @@
         </div>
 
         <div class="toolbar">
-            <input id="searchInput" type="search" placeholder="搜索任务…" aria-label="搜索任务">
+            <div class="search-wrap" id="searchWrap">
+                <button id="searchToggle" class="icon-btn" type="button"
+                        aria-label="搜索任务" aria-expanded="false" title="搜索（快捷键 /）">
+                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+                        <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+                        <line x1="12.8" y1="12.8" x2="17" y2="17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></line>
+                    </svg>
+                </button>
+                <input id="searchInput" class="search-field" type="search"
+                       placeholder="搜索任务…" aria-label="搜索任务" tabindex="-1">
+                <button id="searchClear" class="search-clear" type="button"
+                        aria-label="清空搜索" title="清空" hidden>×</button>
+            </div>
             <select id="priorityFilter" aria-label="按优先级筛选">
                 <option value="all">全部优先级</option>
                 <option value="high">高优先级</option>
@@ -41,9 +53,9 @@
         </div>
 
         <div class="filters">
-            <button class="filter btn-secondary btn-small active" data-filter="all">全部</button>
-            <button class="filter btn-secondary btn-small" data-filter="active">未完成</button>
-            <button class="filter btn-secondary btn-small" data-filter="done">已完成</button>
+            <button class="filter btn-secondary btn-small active" data-filter="all">全部<span class="filter-count" data-count="all">0</span></button>
+            <button class="filter btn-secondary btn-small" data-filter="active">未完成<span class="filter-count" data-count="active">0</span></button>
+            <button class="filter btn-secondary btn-small" data-filter="done">已完成<span class="filter-count" data-count="done">0</span></button>
         </div>
 
         <ul class="task-list" id="taskList"></ul>
@@ -72,6 +84,9 @@
     const prioritySelect = document.querySelector("#prioritySelect");
     const addBtn = document.querySelector("#addBtn");
     const searchInput = document.querySelector("#searchInput");
+    const searchWrap = document.querySelector("#searchWrap");
+    const searchToggle = document.querySelector("#searchToggle");
+    const searchClear = document.querySelector("#searchClear");
     const priorityFilter = document.querySelector("#priorityFilter");
     const list = document.querySelector("#taskList");
     const hint = document.querySelector("#hint");
@@ -389,6 +404,28 @@
         list.appendChild(li);
     }
 
+    function updateFilterCounts() {
+        const counts = {
+            all: tasks.length,
+            active: tasks.filter(t => !t.done).length,
+            done: tasks.filter(t => t.done).length,
+        };
+        for (const span of document.querySelectorAll(".filter-count")) {
+            span.textContent = counts[span.dataset.count];
+        }
+    }
+
+    function resetFilters() {
+        currentFilter = "all";
+        for (const b of filterBtns) {
+            b.classList.toggle("active", b.dataset.filter === "all");
+        }
+        priorityFilter.value = "all";
+        searchInput.value = "";
+        searchClear.hidden = true;
+        setSearchOpen(false);
+    }
+
     function render() {
         list.innerHTML = "";
 
@@ -401,11 +438,26 @@
         if (shown.length === 0) {
             const empty = document.createElement("li");
             empty.className = "empty";
-            empty.textContent = tasks.length === 0
-                ? "还没有任务，添加一个吧"
-                : "没有符合当前条件的任务";
+
+            if (tasks.length === 0) {
+                empty.textContent = "还没有任务，添加一个吧";
+            } else {
+                const msg = document.createElement("span");
+                msg.textContent = "没有符合当前条件的任务";
+
+                const reset = document.createElement("button");
+                reset.type = "button";
+                reset.className = "btn-secondary btn-small";
+                reset.textContent = "清除筛选";
+                reset.addEventListener("click", resetFilters);
+
+                empty.append(msg, reset);
+            }
+
             list.appendChild(empty);
         }
+
+        updateFilterCounts();
 
         const remaining = tasks.filter(t => !t.done).length;
         const done = tasks.length - remaining;
@@ -417,6 +469,9 @@
             ? "支持截止日期、搜索和导入导出"
             : `共 ${tasks.length} 项 · 未完成 ${remaining} · 已完成 ${done}`;
         if (overdue > 0) text += ` · 逾期 ${overdue}`;
+
+        const query = searchInput.value.trim();
+        if (query !== "") text += ` · 搜索「${shorten(query)}」`;
         hint.textContent = text;
     }
 
@@ -465,7 +520,55 @@
         });
     }
 
-    searchInput.addEventListener("input", render);
+    // 搜索框收缩在图标后面；打开时展开并聚焦
+    function setSearchOpen(open) {
+        searchWrap.classList.toggle("open", open);
+        searchToggle.setAttribute("aria-expanded", open ? "true" : "false");
+        searchToggle.classList.toggle("active", open);
+        searchInput.tabIndex = open ? 0 : -1;
+
+        if (open) {
+            searchInput.focus();
+            searchInput.setSelectionRange(searchInput.value.length, searchInput.value.length);
+        } else {
+            // 收起即清空，避免列表被藏在背后的关键词过滤
+            searchInput.value = "";
+            searchClear.hidden = true;
+            searchInput.blur();
+        }
+        render();
+    }
+
+    searchToggle.addEventListener("click", function () {
+        setSearchOpen(!searchWrap.classList.contains("open"));
+    });
+
+    searchInput.addEventListener("input", function () {
+        searchClear.hidden = searchInput.value === "";
+        render();
+    });
+
+    searchInput.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") setSearchOpen(false);
+    });
+
+    searchClear.addEventListener("click", function () {
+        searchInput.value = "";
+        searchClear.hidden = true;
+        searchInput.focus();
+        render();
+    });
+
+    // 不在输入框里时，按 / 直接唤出搜索
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "/") return;
+        const el = document.activeElement;
+        const tag = el ? el.tagName : "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (el && el.isContentEditable)) return;
+        event.preventDefault();
+        setSearchOpen(true);
+    });
+
     priorityFilter.addEventListener("change", render);
 
     clearBtn.addEventListener("click", function () {
