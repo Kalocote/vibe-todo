@@ -27,6 +27,12 @@
                 <option value="low">低</option>
             </select>
             <input id="dueInput" type="date" aria-label="截止日期（可选）" title="截止日期（可选）">
+            <select id="repeatSelect" aria-label="重复">
+                <option value="none">不重复</option>
+                <option value="daily">每天</option>
+                <option value="weekly">每周</option>
+                <option value="monthly">每月</option>
+            </select>
             <button id="addBtn">添加</button>
         </div>
 
@@ -50,6 +56,11 @@
                 <option value="medium">中优先级</option>
                 <option value="low">低优先级</option>
             </select>
+        </div>
+
+        <div class="folder-bar">
+            <span class="folder-label">文件夹</span>
+            <div class="folder-chips" id="folderChips"></div>
         </div>
 
         <div class="filters">
@@ -82,12 +93,14 @@
     const input = document.querySelector("#taskInput");
     const dueInput = document.querySelector("#dueInput");
     const prioritySelect = document.querySelector("#prioritySelect");
+    const repeatSelect = document.querySelector("#repeatSelect");
     const addBtn = document.querySelector("#addBtn");
     const searchInput = document.querySelector("#searchInput");
     const searchWrap = document.querySelector("#searchWrap");
     const searchToggle = document.querySelector("#searchToggle");
     const searchClear = document.querySelector("#searchClear");
     const priorityFilter = document.querySelector("#priorityFilter");
+    const folderChips = document.querySelector("#folderChips");
     const list = document.querySelector("#taskList");
     const hint = document.querySelector("#hint");
     const filterBtns = document.querySelectorAll(".filter");
@@ -100,11 +113,14 @@
     const toastAction = document.querySelector("#toastAction");
 
     const STORAGE_KEY = "vibe-todo-tasks";
+    const FOLDERS_KEY = "vibe-todo-folders";
     const PRIORITY_LABEL = { high: "高", medium: "中", low: "低" };
     const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
+    const REPEAT_LABEL = { none: "", daily: "每天", weekly: "每周", monthly: "每月" };
     const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
     let currentFilter = "all";
+    let currentFolder = "all";   // "all"=全部，""=未分类，其余=文件夹 id
     let editingId = null;
     let brokenData = false;
     let undoState = null;
@@ -124,17 +140,36 @@
         const text = typeof raw.text === "string" ? raw.text.trim() : "";
         if (text === "") return null;
 
-        // 用 hasOwnProperty 判断，避免 "toString" 这类原型属性被当成合法优先级
+        const id = typeof raw.id === "string" && raw.id !== "" ? raw.id : newId();
+
+        // 用 hasOwnProperty 判断，避免 "toString" 这类原型属性被当成合法值
         const priority = Object.prototype.hasOwnProperty.call(PRIORITY_LABEL, raw.priority)
             ? raw.priority
             : "medium";
+        const repeat = Object.prototype.hasOwnProperty.call(REPEAT_LABEL, raw.repeat)
+            ? raw.repeat
+            : "none";
 
         return {
-            id: typeof raw.id === "string" && raw.id !== "" ? raw.id : newId(),
+            id: id,
             text: text,
             done: raw.done === true,
             priority: priority,
             due: typeof raw.due === "string" && DATE_PATTERN.test(raw.due) ? raw.due : "",
+            repeat: repeat,
+            // 同一串重复任务共用一个 seriesId，用来找到"下一次"
+            seriesId: typeof raw.seriesId === "string" && raw.seriesId !== "" ? raw.seriesId : id,
+            folderId: typeof raw.folderId === "string" ? raw.folderId : "",
+        };
+    }
+
+    function normalizeFolder(raw) {
+        if (!raw || typeof raw !== "object") return null;
+        const name = typeof raw.name === "string" ? raw.name.trim() : "";
+        if (name === "") return null;
+        return {
+            id: typeof raw.id === "string" && raw.id !== "" ? raw.id : newId(),
+            name: name.slice(0, 24),
         };
     }
 
@@ -159,7 +194,39 @@
         }
     }
 
+    function loadFolders() {
+        const saved = localStorage.getItem(FOLDERS_KEY);
+        if (saved === null) return [];
+
+        try {
+            const data = JSON.parse(saved);
+            if (!Array.isArray(data)) throw new Error("不是文件夹数组");
+            const seen = new Set();
+            return data.map(normalizeFolder).filter(Boolean).filter(function (folder) {
+                if (seen.has(folder.id)) return false;
+                seen.add(folder.id);
+                return true;
+            });
+        } catch (error) {
+            console.warn("本地文件夹数据损坏：", error);
+            try {
+                localStorage.setItem(FOLDERS_KEY + "-broken", saved);
+            } catch (backupError) {
+                console.warn("备份损坏文件夹失败：", backupError);
+            }
+            return [];
+        }
+    }
+
+    let folders = loadFolders();
     let tasks = loadTasks();
+
+    // 文件夹被删掉后，残留的归属统一回到"未分类"
+    for (const task of tasks) {
+        if (task.folderId !== "" && !folders.some(f => f.id === task.folderId)) {
+            task.folderId = "";
+        }
+    }
 
     function saveTasks() {
         try {
@@ -170,11 +237,88 @@
         }
     }
 
+    function saveFolders() {
+        try {
+            localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders));
+        } catch (error) {
+            console.warn("保存文件夹失败：", error);
+            showToast("保存文件夹失败：浏览器存储不可用");
+        }
+    }
+
     function todayString() {
         const now = new Date();
         const month = String(now.getMonth() + 1).padStart(2, "0");
         const day = String(now.getDate()).padStart(2, "0");
         return `${now.getFullYear()}-${month}-${day}`;
+    }
+
+    function parseDateString(str) {
+        const parts = str.split("-").map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    function formatDate(date) {
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${date.getFullYear()}-${month}-${day}`;
+    }
+
+    // 从"今天或原到期日"往后推一个周期。过期的重复任务只生成下一次，不补历史。
+    function nextDueDate(due, repeat) {
+        const base = (due !== "" && due > todayString())
+            ? parseDateString(due)
+            : parseDateString(todayString());
+
+        if (repeat === "daily") {
+            base.setDate(base.getDate() + 1);
+        } else if (repeat === "weekly") {
+            base.setDate(base.getDate() + 7);
+        } else if (repeat === "monthly") {
+            const day = base.getDate();
+            base.setDate(1);
+            base.setMonth(base.getMonth() + 1);
+            // 1 月 31 日 + 1 个月没有 2 月 31 日，收拢到当月最后一天
+            const lastDay = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+            base.setDate(Math.min(day, lastDay));
+        }
+
+        return formatDate(base);
+    }
+
+    function makeNextOccurrence(task) {
+        return {
+            id: newId(),
+            text: task.text,
+            done: false,
+            priority: task.priority,
+            due: nextDueDate(task.due, task.repeat),
+            repeat: task.repeat,
+            seriesId: task.seriesId,
+            folderId: task.folderId,
+        };
+    }
+
+    function setDone(task, done) {
+        task.done = done;
+
+        if (task.repeat !== "none") {
+            if (done) {
+                // 同一串里已经有待办就不重复生成
+                const hasPending = tasks.some(
+                    t => t !== task && t.seriesId === task.seriesId && !t.done
+                );
+                if (!hasPending) tasks.push(makeNextOccurrence(task));
+            } else {
+                // 取消完成时，把自动生成的下一次收回来，避免同一条待办出现两次
+                tasks = tasks.filter(
+                    t => t === task || !(t.seriesId === task.seriesId && !t.done)
+                );
+            }
+        }
+
+        saveTasks();
+        render();
     }
 
     function dueInfo(task) {
@@ -203,6 +347,11 @@
         return sortTasks(tasks.filter(function (task) {
             if (currentFilter === "active" && task.done) return false;
             if (currentFilter === "done" && !task.done) return false;
+            if (currentFolder === "") {
+                if (task.folderId !== "") return false;
+            } else if (currentFolder !== "all" && task.folderId !== currentFolder) {
+                return false;
+            }
             if (priorityFilter.value !== "all" && task.priority !== priorityFilter.value) return false;
             if (query !== "" && !task.text.toLowerCase().includes(query)) return false;
             return true;
@@ -262,6 +411,142 @@
         return text.length > 14 ? text.slice(0, 14) + "…" : text;
     }
 
+    function folderName(id) {
+        if (id === "") return "";
+        const folder = folders.find(f => f.id === id);
+        return folder ? folder.name : "";
+    }
+
+    // 新建任务归属哪个文件夹：选中具体文件夹时放进去，否则放"未分类"
+    function activeFolderId() {
+        return (currentFolder === "all" || currentFolder === "") ? "" : currentFolder;
+    }
+
+    function makeFolderSelect(selectedId) {
+        const select = document.createElement("select");
+        select.setAttribute("aria-label", "文件夹");
+
+        const none = document.createElement("option");
+        none.value = "";
+        none.textContent = "未分类";
+        select.appendChild(none);
+
+        for (const folder of folders) {
+            const option = document.createElement("option");
+            option.value = folder.id;
+            option.textContent = folder.name;
+            select.appendChild(option);
+        }
+
+        select.value = folders.some(f => f.id === selectedId) ? selectedId : "";
+        return select;
+    }
+
+    function selectFolder(value) {
+        currentFolder = value;
+        renderFolders();
+        render();
+    }
+
+    function createFolder() {
+        const name = prompt("新文件夹名称");
+        if (name === null) return;
+
+        const trimmed = name.trim();
+        if (trimmed === "") return;
+
+        const folder = { id: newId(), name: trimmed.slice(0, 24) };
+        folders.push(folder);
+        currentFolder = folder.id;
+        saveFolders();
+        renderFolders();
+        render();
+        input.focus();
+    }
+
+    function renameFolder(folder) {
+        const name = prompt("重命名文件夹", folder.name);
+        if (name === null) return;
+
+        const trimmed = name.trim();
+        if (trimmed === "") return;
+
+        folder.name = trimmed.slice(0, 24);
+        saveFolders();
+        renderFolders();
+        render();
+    }
+
+    function deleteFolder(folder) {
+        const count = tasks.filter(t => t.folderId === folder.id).length;
+        const message = count === 0
+            ? `删除文件夹「${folder.name}」？`
+            : `删除文件夹「${folder.name}」？其中 ${count} 项任务会移到未分类。`;
+        if (!confirm(message)) return;
+
+        for (const task of tasks) {
+            if (task.folderId === folder.id) task.folderId = "";
+        }
+        folders = folders.filter(f => f.id !== folder.id);
+        if (currentFolder === folder.id) currentFolder = "all";
+
+        saveTasks();
+        saveFolders();
+        renderFolders();
+        render();
+    }
+
+    function renderFolders() {
+        folderChips.innerHTML = "";
+
+        function makeChip(value, label, folder) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "folder-chip";
+            btn.textContent = label;
+            if (currentFolder === value) btn.classList.add("active");
+            if (folder) btn.title = "双击重命名";
+
+            btn.addEventListener("click", function () {
+                selectFolder(value);
+            });
+            if (folder) {
+                btn.addEventListener("dblclick", function () {
+                    renameFolder(folder);
+                });
+            }
+
+            folderChips.appendChild(btn);
+        }
+
+        makeChip("all", "全部", null);
+        makeChip("", "未分类", null);
+        for (const folder of folders) {
+            makeChip(folder.id, folder.name, folder);
+        }
+
+        const add = document.createElement("button");
+        add.type = "button";
+        add.className = "folder-chip folder-add";
+        add.textContent = "＋ 文件夹";
+        add.title = "新建文件夹";
+        add.addEventListener("click", createFolder);
+        folderChips.appendChild(add);
+
+        // 选中具体文件夹时才提供删除，避免误删
+        const active = folders.find(f => f.id === currentFolder);
+        if (active) {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "folder-chip folder-remove";
+            remove.textContent = `删除「${active.name}」`;
+            remove.addEventListener("click", function () {
+                deleteFolder(active);
+            });
+            folderChips.appendChild(remove);
+        }
+    }
+
     function startEdit(task) {
         editingId = task.id;
         render();
@@ -281,9 +566,7 @@
         checkbox.checked = task.done;
         checkbox.setAttribute("aria-label", `完成：${task.text}`);
         checkbox.addEventListener("change", function () {
-            task.done = checkbox.checked;
-            saveTasks();
-            render();
+            setDone(task, checkbox.checked);
         });
 
         const main = document.createElement("div");
@@ -311,6 +594,22 @@
             due.className = "due-chip " + info.cls;
             due.textContent = info.text;
             meta.appendChild(due);
+        }
+
+        if (task.repeat !== "none") {
+            const rep = document.createElement("span");
+            rep.className = "repeat-chip";
+            rep.textContent = "↻ " + REPEAT_LABEL[task.repeat];
+            rep.title = "完成后自动生成下一次";
+            meta.appendChild(rep);
+        }
+
+        const fname = folderName(task.folderId);
+        if (fname !== "") {
+            const folderTag = document.createElement("span");
+            folderTag.className = "folder-tag";
+            folderTag.textContent = fname;
+            meta.appendChild(folderTag);
         }
 
         main.append(text, meta);
@@ -362,6 +661,18 @@
         editDue.value = task.due;
         editDue.setAttribute("aria-label", "编辑截止日期（可选）");
 
+        const editRepeat = document.createElement("select");
+        editRepeat.setAttribute("aria-label", "编辑重复");
+        for (const [value, label] of Object.entries(REPEAT_LABEL)) {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = value === "none" ? "不重复" : label;
+            editRepeat.appendChild(option);
+        }
+        editRepeat.value = task.repeat;
+
+        const editFolder = makeFolderSelect(task.folderId);
+
         const save = document.createElement("button");
         save.type = "button";
         save.className = "btn-small";
@@ -381,7 +692,16 @@
                 }
                 task.text = text;
                 task.priority = editPriority.value;
-                task.due = DATE_PATTERN.test(editDue.value) ? editDue.value : "";
+                task.repeat = editRepeat.value;
+                task.folderId = editFolder.value;
+
+                if (DATE_PATTERN.test(editDue.value)) {
+                    task.due = editDue.value;
+                } else {
+                    // 设了重复却没有日期时，用今天作为起点
+                    task.due = task.repeat !== "none" ? todayString() : "";
+                }
+
                 saveTasks();
             }
             editingId = null;
@@ -399,7 +719,7 @@
             if (event.key === "Escape") finish(false);
         });
 
-        form.append(editText, editPriority, editDue, save, cancel);
+        form.append(editText, editPriority, editDue, editRepeat, editFolder, save, cancel);
         li.appendChild(form);
         list.appendChild(li);
     }
@@ -417,17 +737,24 @@
 
     function resetFilters() {
         currentFilter = "all";
+        currentFolder = "all";
         for (const b of filterBtns) {
             b.classList.toggle("active", b.dataset.filter === "all");
         }
         priorityFilter.value = "all";
         searchInput.value = "";
         searchClear.hidden = true;
+        renderFolders();
         setSearchOpen(false);
     }
 
     function render() {
         list.innerHTML = "";
+
+        const activeFolder = folders.find(f => f.id === currentFolder);
+        input.placeholder = activeFolder
+            ? `在「${activeFolder.name}」里添加任务…`
+            : "要做什么？";
 
         const shown = visibleTasks();
         for (const task of shown) {
@@ -466,9 +793,10 @@
         ).length;
 
         let text = tasks.length === 0
-            ? "支持截止日期、搜索和导入导出"
+            ? "支持截止日期、重复、文件夹、搜索和导入导出"
             : `共 ${tasks.length} 项 · 未完成 ${remaining} · 已完成 ${done}`;
         if (overdue > 0) text += ` · 逾期 ${overdue}`;
+        if (activeFolder) text += ` · 文件夹「${activeFolder.name}」`;
 
         const query = searchInput.value.trim();
         if (query !== "") text += ` · 搜索「${shorten(query)}」`;
@@ -482,12 +810,21 @@
             return;
         }
 
+        const id = newId();
+        const repeat = repeatSelect.value;
+        let due = DATE_PATTERN.test(dueInput.value) ? dueInput.value : "";
+        // 设了重复却没有日期时，用今天作为起点
+        if (repeat !== "none" && due === "") due = todayString();
+
         tasks.push({
-            id: newId(),
+            id: id,
             text: text,
             done: false,
             priority: prioritySelect.value,
-            due: DATE_PATTERN.test(dueInput.value) ? dueInput.value : "",
+            due: due,
+            repeat: repeat,
+            seriesId: id,
+            folderId: activeFolderId(),
         });
         input.value = "";
         dueInput.value = "";
@@ -588,7 +925,9 @@
             return;
         }
 
-        const json = JSON.stringify(tasks, null, 2);
+        // 连同文件夹一起导出，换台电脑导入后归属不会丢
+        const payload = { format: "vibe-todo", version: 2, folders: folders, tasks: tasks };
+        const json = JSON.stringify(payload, null, 2);
         const blob = new Blob([json], { type: "application/json" });
         const url = URL.createObjectURL(blob);
 
@@ -617,10 +956,31 @@
         reader.onload = function () {
             try {
                 const data = JSON.parse(reader.result);
-                if (!Array.isArray(data)) throw new Error("文件里不是任务列表");
 
-                const imported = ensureUniqueIds(data.map(normalizeTask).filter(Boolean));
+                let rawTasks;
+                let rawFolders = [];
+                if (Array.isArray(data)) {
+                    // 兼容早期只导出任务数组的格式
+                    rawTasks = data;
+                } else if (data && Array.isArray(data.tasks)) {
+                    rawTasks = data.tasks;
+                    if (Array.isArray(data.folders)) rawFolders = data.folders;
+                } else {
+                    throw new Error("文件里不是任务列表");
+                }
+
+                // 先补上文件里的文件夹，再整理任务，归属才不会丢
+                for (const folder of rawFolders.map(normalizeFolder).filter(Boolean)) {
+                    if (!folders.some(f => f.id === folder.id)) folders.push(folder);
+                }
+
+                const imported = ensureUniqueIds(rawTasks.map(normalizeTask).filter(Boolean));
                 if (imported.length === 0) throw new Error("没有找到有效任务");
+                for (const task of imported) {
+                    if (task.folderId !== "" && !folders.some(f => f.id === task.folderId)) {
+                        task.folderId = "";
+                    }
+                }
 
                 const ok = confirm(
                     `导入 ${imported.length} 项任务，替换当前的 ${tasks.length} 项？`
@@ -629,7 +989,9 @@
 
                 tasks = imported;
                 editingId = null;
+                saveFolders();
                 saveTasks();
+                renderFolders();
                 render();
                 showToast(`已导入 ${imported.length} 项任务`);
             } catch (error) {
@@ -654,6 +1016,7 @@
         importFile.value = "";   // 允许连续导入同一个文件
     });
 
+    renderFolders();
     render();
 
     if (brokenData) {
