@@ -19,14 +19,25 @@
     <div class="card">
         <h1 style="font-size: clamp(32px, 5vw, 44px); letter-spacing: -0.03em; margin: 0 0 28px;">待办清单</h1>
 
-        <div class="input-row">
-            <input id="taskInput" placeholder="要做什么？">
-            <select id="prioritySelect">
+        <div class="input-row add-row">
+            <input id="taskInput" placeholder="要做什么？" aria-label="任务内容">
+            <select id="prioritySelect" aria-label="优先级">
                 <option value="medium">中</option>
                 <option value="high">高</option>
                 <option value="low">低</option>
             </select>
+            <input id="dueInput" type="date" aria-label="截止日期（可选）" title="截止日期（可选）">
             <button id="addBtn">添加</button>
+        </div>
+
+        <div class="toolbar">
+            <input id="searchInput" type="search" placeholder="搜索任务…" aria-label="搜索任务">
+            <select id="priorityFilter" aria-label="按优先级筛选">
+                <option value="all">全部优先级</option>
+                <option value="high">高优先级</option>
+                <option value="medium">中优先级</option>
+                <option value="low">低优先级</option>
+            </select>
         </div>
 
         <div class="filters">
@@ -40,6 +51,8 @@
         <div class="todo-footer">
             <p class="hint" id="hint"></p>
             <div class="actions">
+                <button id="importBtn" class="btn-secondary btn-small">导入</button>
+                <input id="importFile" type="file" accept=".json,application/json" hidden>
                 <button id="exportBtn" class="btn-secondary btn-small">导出</button>
                 <button id="clearDone" class="btn-secondary btn-small">清除已完成</button>
             </div>
@@ -47,103 +60,393 @@
     </div>
 </div>
 
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toastText"></span>
+    <button id="toastAction" type="button" hidden></button>
+</div>
+
 <script src="theme.js"></script>
 <script>
     const input = document.querySelector("#taskInput");
+    const dueInput = document.querySelector("#dueInput");
     const prioritySelect = document.querySelector("#prioritySelect");
     const addBtn = document.querySelector("#addBtn");
+    const searchInput = document.querySelector("#searchInput");
+    const priorityFilter = document.querySelector("#priorityFilter");
     const list = document.querySelector("#taskList");
     const hint = document.querySelector("#hint");
     const filterBtns = document.querySelectorAll(".filter");
     const clearBtn = document.querySelector("#clearDone");
     const exportBtn = document.querySelector("#exportBtn");
+    const importBtn = document.querySelector("#importBtn");
+    const importFile = document.querySelector("#importFile");
+    const toast = document.querySelector("#toast");
+    const toastText = document.querySelector("#toastText");
+    const toastAction = document.querySelector("#toastAction");
 
     const STORAGE_KEY = "vibe-todo-tasks";
     const PRIORITY_LABEL = { high: "高", medium: "中", low: "低" };
+    const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
+    const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
     let currentFilter = "all";
+    let editingId = null;
+    let brokenData = false;
+    let undoState = null;
+    let toastTimer = null;
+
+    function newId() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+            return window.crypto.randomUUID();
+        }
+        return "t-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+    }
+
+    // 把读到的任意数据整理成标准任务；不合法就返回 null
+    function normalizeTask(raw) {
+        if (!raw || typeof raw !== "object") return null;
+
+        const text = typeof raw.text === "string" ? raw.text.trim() : "";
+        if (text === "") return null;
+
+        // 用 hasOwnProperty 判断，避免 "toString" 这类原型属性被当成合法优先级
+        const priority = Object.prototype.hasOwnProperty.call(PRIORITY_LABEL, raw.priority)
+            ? raw.priority
+            : "medium";
+
+        return {
+            id: typeof raw.id === "string" && raw.id !== "" ? raw.id : newId(),
+            text: text,
+            done: raw.done === true,
+            priority: priority,
+            due: typeof raw.due === "string" && DATE_PATTERN.test(raw.due) ? raw.due : "",
+        };
+    }
 
     function loadTasks() {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved === null) return [];
-        const data = JSON.parse(saved);
-        // 兼容旧数据：以前的任务没有优先级，默认补"中"
-        for (const task of data) {
-            if (task.priority === undefined) task.priority = "medium";
-        }
-        return data;
-    }
 
-    function saveTasks() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+        try {
+            const data = JSON.parse(saved);
+            if (!Array.isArray(data)) throw new Error("不是任务数组");
+            return data.map(normalizeTask).filter(Boolean);
+        } catch (error) {
+            // 数据坏了也不能白屏：先备份原文，再从空列表开始
+            console.warn("本地任务数据损坏：", error);
+            try {
+                localStorage.setItem(STORAGE_KEY + "-broken", saved);
+            } catch (backupError) {
+                console.warn("备份损坏数据失败：", backupError);
+            }
+            brokenData = true;
+            return [];
+        }
     }
 
     let tasks = loadTasks();
 
+    function saveTasks() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+        } catch (error) {
+            console.warn("保存任务失败：", error);
+            showToast("保存失败：浏览器存储不可用");
+        }
+    }
+
+    function todayString() {
+        const now = new Date();
+        const month = String(now.getMonth() + 1).padStart(2, "0");
+        const day = String(now.getDate()).padStart(2, "0");
+        return `${now.getFullYear()}-${month}-${day}`;
+    }
+
+    function dueInfo(task) {
+        if (task.due === "") return null;
+        const short = task.due.slice(5).replace("-", "/");
+        // 已完成的任务不再提示逾期，只保留日期
+        if (task.done) return { text: `截止 ${short}`, cls: "" };
+        if (task.due < todayString()) return { text: `逾期 ${short}`, cls: "overdue" };
+        if (task.due === todayString()) return { text: "今天到期", cls: "today" };
+        return { text: `截止 ${short}`, cls: "" };
+    }
+
+    // 未完成排前面；再按优先级；最后按截止日期，没有日期的排后面
+    function sortTasks(items) {
+        return items.slice().sort(function (a, b) {
+            if (a.done !== b.done) return a.done ? 1 : -1;
+            const byPriority = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+            if (byPriority !== 0) return byPriority;
+            return (a.due || "9999-12-31").localeCompare(b.due || "9999-12-31");
+        });
+    }
+
     function visibleTasks() {
-        if (currentFilter === "active") return tasks.filter(t => !t.done);
-        if (currentFilter === "done") return tasks.filter(t => t.done);
-        return tasks;
+        const query = searchInput.value.trim().toLowerCase();
+
+        return sortTasks(tasks.filter(function (task) {
+            if (currentFilter === "active" && task.done) return false;
+            if (currentFilter === "done" && !task.done) return false;
+            if (priorityFilter.value !== "all" && task.priority !== priorityFilter.value) return false;
+            if (query !== "" && !task.text.toLowerCase().includes(query)) return false;
+            return true;
+        }));
+    }
+
+    function showToast(text, actionLabel, action) {
+        toastText.textContent = text;
+
+        if (actionLabel) {
+            toastAction.hidden = false;
+            toastAction.textContent = actionLabel;
+            toastAction.onclick = action;
+        } else {
+            toastAction.hidden = true;
+            toastAction.onclick = null;
+        }
+
+        toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(hideToast, 6000);
+    }
+
+    function hideToast() {
+        toast.hidden = true;
+        clearTimeout(toastTimer);
+    }
+
+    // 删除/清除后给一次后悔机会：保留操作前的完整快照
+    function offerUndo(snapshot, message) {
+        if (undoState) clearTimeout(undoState.timer);
+
+        undoState = {
+            snapshot: snapshot,
+            timer: setTimeout(function () {
+                undoState = null;
+                hideToast();
+            }, 6000),
+        };
+
+        showToast(message, "撤销", function () {
+            if (!undoState) return;
+            clearTimeout(undoState.timer);
+            const saved = undoState.snapshot;
+            undoState = null;
+
+            for (const task of saved) {
+                if (!tasks.some(t => t.id === task.id)) tasks.push(task);
+            }
+            saveTasks();
+            render();
+            hideToast();
+        });
+    }
+
+    function shorten(text) {
+        return text.length > 14 ? text.slice(0, 14) + "…" : text;
+    }
+
+    function startEdit(task) {
+        editingId = task.id;
+        render();
+        const editInput = list.querySelector(".edit-text");
+        if (editInput) {
+            editInput.focus();
+            editInput.setSelectionRange(editInput.value.length, editInput.value.length);
+        }
+    }
+
+    function renderTaskRow(task) {
+        const li = document.createElement("li");
+        if (task.done) li.className = "done";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = task.done;
+        checkbox.setAttribute("aria-label", `完成：${task.text}`);
+        checkbox.addEventListener("change", function () {
+            task.done = checkbox.checked;
+            saveTasks();
+            render();
+        });
+
+        const main = document.createElement("div");
+        main.className = "task-main";
+
+        const text = document.createElement("span");
+        text.className = "text";
+        text.textContent = task.text;
+        text.title = "双击编辑";
+        text.addEventListener("dblclick", function () {
+            startEdit(task);
+        });
+
+        const meta = document.createElement("div");
+        meta.className = "task-meta";
+
+        const tag = document.createElement("span");
+        tag.className = "priority " + task.priority;
+        tag.textContent = PRIORITY_LABEL[task.priority] || "中";
+        meta.appendChild(tag);
+
+        const info = dueInfo(task);
+        if (info) {
+            const due = document.createElement("span");
+            due.className = "due-chip " + info.cls;
+            due.textContent = info.text;
+            meta.appendChild(due);
+        }
+
+        main.append(text, meta);
+
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "task-action";
+        edit.textContent = "编辑";
+        edit.addEventListener("click", function () {
+            startEdit(task);
+        });
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "task-action delete";
+        del.textContent = "删除";
+        del.addEventListener("click", function () {
+            deleteTask(task);
+        });
+
+        li.append(checkbox, main, edit, del);
+        list.appendChild(li);
+    }
+
+    function renderEditRow(task) {
+        const li = document.createElement("li");
+        li.className = "editing";
+
+        const form = document.createElement("div");
+        form.className = "edit-form";
+
+        const editText = document.createElement("input");
+        editText.className = "edit-text";
+        editText.value = task.text;
+        editText.setAttribute("aria-label", "编辑任务内容");
+
+        const editPriority = document.createElement("select");
+        editPriority.setAttribute("aria-label", "编辑优先级");
+        for (const [value, label] of Object.entries(PRIORITY_LABEL)) {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = label;
+            editPriority.appendChild(option);
+        }
+        editPriority.value = task.priority;
+
+        const editDue = document.createElement("input");
+        editDue.type = "date";
+        editDue.value = task.due;
+        editDue.setAttribute("aria-label", "编辑截止日期（可选）");
+
+        const save = document.createElement("button");
+        save.type = "button";
+        save.className = "btn-small";
+        save.textContent = "保存";
+
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "btn-secondary btn-small";
+        cancel.textContent = "取消";
+
+        function finish(saveChanges) {
+            if (saveChanges) {
+                const text = editText.value.trim();
+                if (text === "") {
+                    editText.focus();
+                    return;
+                }
+                task.text = text;
+                task.priority = editPriority.value;
+                task.due = DATE_PATTERN.test(editDue.value) ? editDue.value : "";
+                saveTasks();
+            }
+            editingId = null;
+            render();
+        }
+
+        save.addEventListener("click", function () {
+            finish(true);
+        });
+        cancel.addEventListener("click", function () {
+            finish(false);
+        });
+        editText.addEventListener("keydown", function (event) {
+            if (event.key === "Enter") finish(true);
+            if (event.key === "Escape") finish(false);
+        });
+
+        form.append(editText, editPriority, editDue, save, cancel);
+        li.appendChild(form);
+        list.appendChild(li);
     }
 
     function render() {
         list.innerHTML = "";
 
         const shown = visibleTasks();
-
         for (const task of shown) {
-            const li = document.createElement("li");
-            if (task.done) li.className = "done";
+            if (task.id === editingId) renderEditRow(task);
+            else renderTaskRow(task);
+        }
 
-            const checkbox = document.createElement("input");
-            checkbox.type = "checkbox";
-            checkbox.checked = task.done;
-            checkbox.addEventListener("change", function () {
-                task.done = checkbox.checked;
-                saveTasks();
-                render();
-            });
-
-            const text = document.createElement("span");
-            text.className = "text";
-            text.textContent = task.text;
-
-            const tag = document.createElement("span");
-            tag.className = "priority " + task.priority;
-            tag.textContent = PRIORITY_LABEL[task.priority] || "中";
-
-            const del = document.createElement("button");
-            del.textContent = "删除";
-            del.className = "delete";
-            del.addEventListener("click", function () {
-                tasks = tasks.filter(t => t !== task);
-                saveTasks();
-                render();
-            });
-
-            li.append(checkbox, text, tag, del);
-            list.appendChild(li);
+        if (shown.length === 0) {
+            const empty = document.createElement("li");
+            empty.className = "empty";
+            empty.textContent = tasks.length === 0
+                ? "还没有任务，添加一个吧"
+                : "没有符合当前条件的任务";
+            list.appendChild(empty);
         }
 
         const remaining = tasks.filter(t => !t.done).length;
-        const done = tasks.filter(t => t.done).length;
-        hint.textContent = tasks.length === 0
-            ? "还没有任务，添加一个吧"
+        const done = tasks.length - remaining;
+        const overdue = tasks.filter(
+            t => !t.done && t.due !== "" && t.due < todayString()
+        ).length;
+
+        let text = tasks.length === 0
+            ? "支持截止日期、搜索和导入导出"
             : `共 ${tasks.length} 项 · 未完成 ${remaining} · 已完成 ${done}`;
+        if (overdue > 0) text += ` · 逾期 ${overdue}`;
+        hint.textContent = text;
     }
 
     function addTask() {
         const text = input.value.trim();
-        if (text === "") return;
+        if (text === "") {
+            input.focus();
+            return;
+        }
 
         tasks.push({
+            id: newId(),
             text: text,
             done: false,
-            priority: prioritySelect.value
+            priority: prioritySelect.value,
+            due: DATE_PATTERN.test(dueInput.value) ? dueInput.value : "",
         });
         input.value = "";
+        dueInput.value = "";
         saveTasks();
         render();
+        input.focus();
+    }
+
+    function deleteTask(task) {
+        const snapshot = tasks.map(t => ({ ...t }));
+        tasks = tasks.filter(t => t.id !== task.id);
+        saveTasks();
+        render();
+        offerUndo(snapshot, `已删除「${shorten(task.text)}」`);
     }
 
     addBtn.addEventListener("click", addTask);
@@ -162,13 +465,18 @@
         });
     }
 
+    searchInput.addEventListener("input", render);
+    priorityFilter.addEventListener("change", render);
+
     clearBtn.addEventListener("click", function () {
-        const count = tasks.filter(t => t.done).length;
-        if (count === 0) return;
-        if (!confirm(`确定清除 ${count} 项已完成任务吗？`)) return;
+        const doneCount = tasks.filter(t => t.done).length;
+        if (doneCount === 0) return;
+
+        const snapshot = tasks.map(t => ({ ...t }));
         tasks = tasks.filter(t => !t.done);
         saveTasks();
         render();
+        offerUndo(snapshot, `已清除 ${doneCount} 项已完成任务`);
     });
 
     function exportTasks() {
@@ -177,26 +485,77 @@
             return;
         }
 
-        // 把任务数据变成格式化的 JSON 文本
         const json = JSON.stringify(tasks, null, 2);
-        // 造一个"文件"对象，类型是 JSON
         const blob = new Blob([json], { type: "application/json" });
-        // 给这个 blob 造一个临时网址
         const url = URL.createObjectURL(blob);
 
-        // 用隐藏的 <a> 触发下载
         const a = document.createElement("a");
         a.href = url;
-        a.download = "我的任务.json";
+        a.download = `我的任务-${todayString()}.json`;
         a.click();
 
-        // 释放临时网址
         URL.revokeObjectURL(url);
     }
 
     exportBtn.addEventListener("click", exportTasks);
 
+    function ensureUniqueIds(items) {
+        const seen = new Set();
+        for (const task of items) {
+            if (seen.has(task.id)) task.id = newId();
+            seen.add(task.id);
+        }
+        return items;
+    }
+
+    function importTasks(file) {
+        const reader = new FileReader();
+
+        reader.onload = function () {
+            try {
+                const data = JSON.parse(reader.result);
+                if (!Array.isArray(data)) throw new Error("文件里不是任务列表");
+
+                const imported = ensureUniqueIds(data.map(normalizeTask).filter(Boolean));
+                if (imported.length === 0) throw new Error("没有找到有效任务");
+
+                const ok = confirm(
+                    `导入 ${imported.length} 项任务，替换当前的 ${tasks.length} 项？`
+                );
+                if (!ok) return;
+
+                tasks = imported;
+                editingId = null;
+                saveTasks();
+                render();
+                showToast(`已导入 ${imported.length} 项任务`);
+            } catch (error) {
+                alert("导入失败：" + error.message);
+            }
+        };
+
+        reader.onerror = function () {
+            alert("读取文件失败");
+        };
+
+        reader.readAsText(file);
+    }
+
+    importBtn.addEventListener("click", function () {
+        importFile.click();
+    });
+
+    importFile.addEventListener("change", function () {
+        const file = importFile.files[0];
+        if (file) importTasks(file);
+        importFile.value = "";   // 允许连续导入同一个文件
+    });
+
     render();
+
+    if (brokenData) {
+        showToast("本地任务数据损坏，已备份原数据");
+    }
 </script>
 </body>
 </html>
