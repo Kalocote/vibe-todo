@@ -121,6 +121,38 @@ body.dark .topbar { background: rgba(0, 0, 0, 0.72); }
 }
 .page-head p { margin: 0; color: var(--text-2); font-size: 17px; }
 
+/* ---------- 待办：左右布局 ---------- */
+.todo-head { padding-bottom: 24px; }
+.app-layout {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+.sidebar {
+    position: sticky;
+    top: 24px;
+    padding: 22px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+.side-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.side-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-3);
+}
+.sidebar select { width: 100%; }
+.folder-nav { flex-direction: column; align-items: stretch; }
+.folder-nav .folder-chip { text-align: left; }
+.filters-vertical { flex-direction: column; margin-top: 0; }
+.filters-vertical .filter { width: 100%; text-align: left; }
+.todo-main { min-width: 0; }
+.app-layout .card + .card { margin-top: 0; }
+
 /* ---------- 卡片 ---------- */
 .card {
     background: var(--surface);
@@ -349,6 +381,30 @@ body.dark .folder-add:hover { background: rgba(255, 255, 255, 0.08); }
 .folder-remove { background: none; color: var(--red); }
 .folder-remove:hover { background: rgba(255, 59, 48, 0.1); color: var(--red); }
 
+/* 拖拽 */
+.drag-handle {
+    flex: none;
+    color: var(--text-3);
+    font-size: 16px;
+    line-height: 1;
+    cursor: grab;
+    padding: 4px 2px;
+    user-select: none;
+    opacity: 0.55;
+    transition: opacity 0.2s var(--ease);
+}
+.task-list li:hover .drag-handle { opacity: 1; }
+.drag-handle:active { cursor: grabbing; }
+.task-list li.dragging { opacity: 0.45; }
+.task-list li.drop-before { box-shadow: inset 0 2px 0 var(--blue); }
+.task-list li.drop-after { box-shadow: inset 0 -2px 0 var(--blue); }
+.folder-chip.drop-target {
+    background: var(--blue);
+    color: #fff;
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+}
+
 .task-list { list-style: none; padding: 0; margin: 24px 0 0; }
 .task-list li {
     display: flex;
@@ -499,4 +555,11 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     .add-row input[type="date"] { flex-basis: auto; }
     .todo-footer { flex-direction: column; align-items: flex-start; }
     .task-action { padding: 8px 6px; }
+
+    .app-layout { grid-template-columns: 1fr; }
+    .sidebar { position: static; }
+    .folder-nav { flex-direction: row; flex-wrap: wrap; }
+    .filters-vertical { flex-direction: row; }
+    .filters-vertical .filter { width: auto; }
+    .drag-handle { display: none; }
 }

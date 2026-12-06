@@ -15,71 +15,93 @@
     </div>
 </nav>
 
-<div class="wrap-narrow page-body">
-    <div class="card">
-        <h1 style="font-size: clamp(32px, 5vw, 44px); letter-spacing: -0.03em; margin: 0 0 28px;">待办清单</h1>
+<div class="wrap page-body">
+    <header class="page-head todo-head">
+        <h1>待办清单</h1>
+        <p>拖住任务可以调整顺序；桌面端把任务拖到左侧文件夹即可归类。</p>
+    </header>
 
-        <div class="input-row add-row">
-            <input id="taskInput" placeholder="要做什么？" aria-label="任务内容">
-            <select id="prioritySelect" aria-label="优先级">
-                <option value="medium">中</option>
-                <option value="high">高</option>
-                <option value="low">低</option>
-            </select>
-            <input id="dueInput" type="date" aria-label="截止日期（可选）" title="截止日期（可选）">
-            <select id="repeatSelect" aria-label="重复">
-                <option value="none">不重复</option>
-                <option value="daily">每天</option>
-                <option value="weekly">每周</option>
-                <option value="monthly">每月</option>
-            </select>
-            <button id="addBtn">添加</button>
-        </div>
-
-        <div class="toolbar">
-            <div class="search-wrap" id="searchWrap">
-                <button id="searchToggle" class="icon-btn" type="button"
-                        aria-label="搜索任务" aria-expanded="false" title="搜索（快捷键 /）">
-                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
-                        <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
-                        <line x1="12.8" y1="12.8" x2="17" y2="17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></line>
-                    </svg>
-                </button>
-                <input id="searchInput" class="search-field" type="search"
-                       placeholder="搜索任务…" aria-label="搜索任务" tabindex="-1">
-                <button id="searchClear" class="search-clear" type="button"
-                        aria-label="清空搜索" title="清空" hidden>×</button>
+    <div class="app-layout">
+        <aside class="card sidebar">
+            <div class="side-group">
+                <span class="side-label">文件夹</span>
+                <div class="folder-chips folder-nav" id="folderChips"></div>
             </div>
-            <select id="priorityFilter" aria-label="按优先级筛选">
-                <option value="all">全部优先级</option>
-                <option value="high">高优先级</option>
-                <option value="medium">中优先级</option>
-                <option value="low">低优先级</option>
-            </select>
-        </div>
 
-        <div class="folder-bar">
-            <span class="folder-label">文件夹</span>
-            <div class="folder-chips" id="folderChips"></div>
-        </div>
-
-        <div class="filters">
-            <button class="filter btn-secondary btn-small active" data-filter="all">全部<span class="filter-count" data-count="all">0</span></button>
-            <button class="filter btn-secondary btn-small" data-filter="active">未完成<span class="filter-count" data-count="active">0</span></button>
-            <button class="filter btn-secondary btn-small" data-filter="done">已完成<span class="filter-count" data-count="done">0</span></button>
-        </div>
-
-        <ul class="task-list" id="taskList"></ul>
-
-        <div class="todo-footer">
-            <p class="hint" id="hint"></p>
-            <div class="actions">
-                <button id="importBtn" class="btn-secondary btn-small">导入</button>
-                <input id="importFile" type="file" accept=".json,application/json" hidden>
-                <button id="exportBtn" class="btn-secondary btn-small">导出</button>
-                <button id="clearDone" class="btn-secondary btn-small">清除已完成</button>
+            <div class="side-group">
+                <span class="side-label">状态</span>
+                <div class="filters filters-vertical">
+                    <button class="filter btn-secondary btn-small active" data-filter="all">全部<span class="filter-count" data-count="all">0</span></button>
+                    <button class="filter btn-secondary btn-small" data-filter="active">未完成<span class="filter-count" data-count="active">0</span></button>
+                    <button class="filter btn-secondary btn-small" data-filter="done">已完成<span class="filter-count" data-count="done">0</span></button>
+                </div>
             </div>
-        </div>
+
+            <div class="side-group">
+                <span class="side-label">优先级</span>
+                <select id="priorityFilter" aria-label="按优先级筛选">
+                    <option value="all">全部优先级</option>
+                    <option value="high">高优先级</option>
+                    <option value="medium">中优先级</option>
+                    <option value="low">低优先级</option>
+                </select>
+            </div>
+
+            <div class="side-group">
+                <span class="side-label">排序</span>
+                <select id="sortMode" aria-label="排序方式">
+                    <option value="auto">自动排序</option>
+                    <option value="manual">手动排序</option>
+                </select>
+            </div>
+        </aside>
+
+        <main class="card todo-main">
+            <div class="input-row add-row">
+                <input id="taskInput" placeholder="要做什么？" aria-label="任务内容">
+                <select id="prioritySelect" aria-label="优先级">
+                    <option value="medium">中</option>
+                    <option value="high">高</option>
+                    <option value="low">低</option>
+                </select>
+                <input id="dueInput" type="date" aria-label="截止日期（可选）" title="截止日期（可选）">
+                <select id="repeatSelect" aria-label="重复">
+                    <option value="none">不重复</option>
+                    <option value="daily">每天</option>
+                    <option value="weekly">每周</option>
+                    <option value="monthly">每月</option>
+                </select>
+                <button id="addBtn">添加</button>
+            </div>
+
+            <div class="toolbar">
+                <div class="search-wrap" id="searchWrap">
+                    <button id="searchToggle" class="icon-btn" type="button"
+                            aria-label="搜索任务" aria-expanded="false" title="搜索（快捷键 /）">
+                        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+                            <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+                            <line x1="12.8" y1="12.8" x2="17" y2="17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></line>
+                        </svg>
+                    </button>
+                    <input id="searchInput" class="search-field" type="search"
+                           placeholder="搜索任务…" aria-label="搜索任务" tabindex="-1">
+                    <button id="searchClear" class="search-clear" type="button"
+                            aria-label="清空搜索" title="清空" hidden>×</button>
+                </div>
+            </div>
+
+            <ul class="task-list" id="taskList"></ul>
+
+            <div class="todo-footer">
+                <p class="hint" id="hint"></p>
+                <div class="actions">
+                    <button id="importBtn" class="btn-secondary btn-small">导入</button>
+                    <input id="importFile" type="file" accept=".json,application/json" hidden>
+                    <button id="exportBtn" class="btn-secondary btn-small">导出</button>
+                    <button id="clearDone" class="btn-secondary btn-small">清除已完成</button>
+                </div>
+            </div>
+        </main>
     </div>
 </div>
 
@@ -100,6 +122,7 @@
     const searchToggle = document.querySelector("#searchToggle");
     const searchClear = document.querySelector("#searchClear");
     const priorityFilter = document.querySelector("#priorityFilter");
+    const sortModeSelect = document.querySelector("#sortMode");
     const folderChips = document.querySelector("#folderChips");
     const list = document.querySelector("#taskList");
     const hint = document.querySelector("#hint");
@@ -114,6 +137,7 @@
 
     const STORAGE_KEY = "vibe-todo-tasks";
     const FOLDERS_KEY = "vibe-todo-folders";
+    const SORT_KEY = "vibe-todo-sort";
     const PRIORITY_LABEL = { high: "高", medium: "中", low: "低" };
     const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
     const REPEAT_LABEL = { none: "", daily: "每天", weekly: "每周", monthly: "每月" };
@@ -121,6 +145,8 @@
 
     let currentFilter = "all";
     let currentFolder = "all";   // "all"=全部，""=未分类，其余=文件夹 id
+    let sortMode = localStorage.getItem(SORT_KEY) === "manual" ? "manual" : "auto";
+    let draggedTaskId = null;
     let editingId = null;
     let brokenData = false;
     let undoState = null;
@@ -160,6 +186,7 @@
             // 同一串重复任务共用一个 seriesId，用来找到"下一次"
             seriesId: typeof raw.seriesId === "string" && raw.seriesId !== "" ? raw.seriesId : id,
             folderId: typeof raw.folderId === "string" ? raw.folderId : "",
+            order: Number.isFinite(raw.order) ? raw.order : null,
         };
     }
 
@@ -227,6 +254,11 @@
             task.folderId = "";
         }
     }
+
+    // 老数据没有 order：按当前数组顺序补一个，保证手动排序可用
+    tasks.forEach(function (task, index) {
+        if (!Number.isFinite(task.order)) task.order = index;
+    });
 
     function saveTasks() {
         try {
@@ -296,6 +328,7 @@
             repeat: task.repeat,
             seriesId: task.seriesId,
             folderId: task.folderId,
+            order: nextOrder(),
         };
     }
 
@@ -331,8 +364,19 @@
         return { text: `截止 ${short}`, cls: "" };
     }
 
-    // 未完成排前面；再按优先级；最后按截止日期，没有日期的排后面
-    function sortTasks(items) {
+    // 自动：未完成排前面，再按优先级，最后按截止日期
+    // 手动：完全按用户拖出来的 order 排
+    function sortTasks(items, mode) {
+        const how = mode || sortMode;
+
+        if (how === "manual") {
+            return items.slice().sort(function (a, b) {
+                const byOrder = (a.order ?? 0) - (b.order ?? 0);
+                if (byOrder !== 0) return byOrder;
+                return a.id.localeCompare(b.id);
+            });
+        }
+
         return items.slice().sort(function (a, b) {
             if (a.done !== b.done) return a.done ? 1 : -1;
             const byPriority = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
@@ -341,7 +385,7 @@
         });
     }
 
-    function visibleTasks() {
+    function visibleTasks(mode) {
         const query = searchInput.value.trim().toLowerCase();
 
         return sortTasks(tasks.filter(function (task) {
@@ -355,7 +399,112 @@
             if (priorityFilter.value !== "all" && task.priority !== priorityFilter.value) return false;
             if (query !== "" && !task.text.toLowerCase().includes(query)) return false;
             return true;
-        }));
+        }), mode);
+    }
+
+    function saveSortMode() {
+        try {
+            localStorage.setItem(SORT_KEY, sortMode);
+        } catch (error) {
+            console.warn("保存排序方式失败：", error);
+        }
+    }
+
+    function updateSortSelect() {
+        sortModeSelect.value = sortMode;
+    }
+
+    function nextOrder() {
+        let max = -1;
+        for (const task of tasks) {
+            if (Number.isFinite(task.order) && task.order > max) max = task.order;
+        }
+        return max + 1;
+    }
+
+    function byId(id) {
+        return tasks.find(t => t.id === id);
+    }
+
+    function clearDropMarks() {
+        for (const el of list.querySelectorAll(".drop-before, .drop-after")) {
+            el.classList.remove("drop-before", "drop-after");
+        }
+        for (const el of folderChips.querySelectorAll(".drop-target")) {
+            el.classList.remove("drop-target");
+        }
+    }
+
+    // 第一次拖动时，把"当前看到的顺序"固定成手动顺序，被过滤掉的排在后面
+    function freezeManualOrder() {
+        const visible = visibleTasks("auto");
+        const seen = new Set(visible.map(t => t.id));
+        const hidden = tasks
+            .filter(t => !seen.has(t.id))
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+        let next = 0;
+        visible.forEach(t => { t.order = next++; });
+        hidden.forEach(t => { t.order = next++; });
+    }
+
+    // 拖动后重排：targetId 是落点任务，after 表示放在它后面
+    function reorderTask(draggedId, targetId, after) {
+        if (draggedId === targetId) return;
+
+        const switched = sortMode !== "manual";
+        if (switched) {
+            freezeManualOrder();
+            sortMode = "manual";
+        }
+
+        const visible = visibleTasks();
+        const ids = visible.map(t => t.id).filter(id => id !== draggedId);
+        const targetIndex = ids.indexOf(targetId);
+        if (targetIndex === -1) return;
+
+        ids.splice(after ? targetIndex + 1 : targetIndex, 0, draggedId);
+
+        if (switched) {
+            const seen = new Set(ids);
+            let next = 0;
+            ids.forEach(id => { byId(id).order = next++; });
+            tasks.filter(t => !seen.has(t.id)).forEach(t => { t.order = next++; });
+        } else {
+            // 手动模式下用邻居的中间值，避免影响被过滤掉的任务
+            const position = ids.indexOf(draggedId);
+            const prev = position > 0 ? byId(ids[position - 1]) : null;
+            const next = position < ids.length - 1 ? byId(ids[position + 1]) : null;
+            const prevOrder = prev ? prev.order : null;
+            const nextOrder = next ? next.order : null;
+
+            let value;
+            if (prevOrder !== null && nextOrder !== null) value = (prevOrder + nextOrder) / 2;
+            else if (prevOrder !== null) value = prevOrder + 1;
+            else if (nextOrder !== null) value = nextOrder - 1;
+            else value = 0;
+
+            byId(draggedId).order = value;
+        }
+
+        saveSortMode();
+        updateSortSelect();
+        saveTasks();
+        render();
+
+        if (switched) showToast("已切换为手动排序");
+    }
+
+    function moveTaskToFolder(taskId, folderId) {
+        const task = byId(taskId);
+        if (!task || task.folderId === folderId) return;
+
+        task.folderId = folderId;
+        saveTasks();
+        render();
+
+        const name = folderId === "" ? "未分类" : folderName(folderId);
+        showToast(`已移动到「${name}」`);
     }
 
     function showToast(text, actionLabel, action) {
@@ -516,6 +665,27 @@
                 });
             }
 
+            // 任务可以拖到文件夹上完成归类（"全部"不是真实文件夹，跳过）
+            if (value !== "all") {
+                btn.addEventListener("dragover", function (event) {
+                    if (!draggedTaskId) return;
+                    event.preventDefault();
+                    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+                    btn.classList.add("drop-target");
+                });
+                btn.addEventListener("dragleave", function () {
+                    btn.classList.remove("drop-target");
+                });
+                btn.addEventListener("drop", function (event) {
+                    event.preventDefault();
+                    btn.classList.remove("drop-target");
+                    if (!draggedTaskId) return;
+                    const id = draggedTaskId;
+                    draggedTaskId = null;
+                    moveTaskToFolder(id, value);
+                });
+            }
+
             folderChips.appendChild(btn);
         }
 
@@ -560,6 +730,61 @@
     function renderTaskRow(task) {
         const li = document.createElement("li");
         if (task.done) li.className = "done";
+        li.draggable = true;
+        li.dataset.id = task.id;
+
+        li.addEventListener("dragstart", function (event) {
+            draggedTaskId = task.id;
+            li.classList.add("dragging");
+            if (event.dataTransfer) {
+                event.dataTransfer.effectAllowed = "move";
+                // Firefox 需要设置数据才会触发拖动
+                event.dataTransfer.setData("text/plain", task.id);
+            }
+        });
+
+        li.addEventListener("dragend", function () {
+            draggedTaskId = null;
+            li.classList.remove("dragging");
+            clearDropMarks();
+        });
+
+        li.addEventListener("dragover", function (event) {
+            if (!draggedTaskId || draggedTaskId === task.id) return;
+            event.preventDefault();
+            if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+
+            const rect = li.getBoundingClientRect();
+            const after = event.clientY > rect.top + rect.height / 2;
+            clearDropMarks();
+            li.classList.add(after ? "drop-after" : "drop-before");
+        });
+
+        li.addEventListener("dragleave", function (event) {
+            // 指针移到子元素上也会触发 dragleave，这里只看是否真的离开这一行
+            if (!li.contains(event.relatedTarget)) {
+                li.classList.remove("drop-before", "drop-after");
+            }
+        });
+
+        li.addEventListener("drop", function (event) {
+            if (!draggedTaskId || draggedTaskId === task.id) return;
+            event.preventDefault();
+
+            const rect = li.getBoundingClientRect();
+            const after = event.clientY > rect.top + rect.height / 2;
+            const id = draggedTaskId;
+            draggedTaskId = null;
+            clearDropMarks();
+
+            reorderTask(id, task.id, after);
+        });
+
+        const handle = document.createElement("span");
+        handle.className = "drag-handle";
+        handle.textContent = "⠿";
+        handle.title = "拖动排序，或拖到左侧文件夹";
+        handle.setAttribute("aria-hidden", "true");
 
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
@@ -630,7 +855,7 @@
             deleteTask(task);
         });
 
-        li.append(checkbox, main, edit, del);
+        li.append(handle, checkbox, main, edit, del);
         list.appendChild(li);
     }
 
@@ -825,6 +1050,7 @@
             repeat: repeat,
             seriesId: id,
             folderId: activeFolderId(),
+            order: nextOrder(),
         });
         input.value = "";
         dueInput.value = "";
@@ -856,6 +1082,16 @@
             render();
         });
     }
+
+    sortModeSelect.addEventListener("change", function () {
+        if (sortModeSelect.value === "manual") {
+            // 第一次切到手动时，先固定当前看到的顺序
+            freezeManualOrder();
+        }
+        sortMode = sortModeSelect.value === "manual" ? "manual" : "auto";
+        saveSortMode();
+        render();
+    });
 
     // 搜索框收缩在图标后面；打开时展开并聚焦
     function setSearchOpen(open) {
@@ -1016,6 +1252,7 @@
         importFile.value = "";   // 允许连续导入同一个文件
     });
 
+    updateSortSelect();
     renderFolders();
     render();
 
