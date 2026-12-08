@@ -94,7 +94,7 @@ body.dark .topbar { background: rgba(0, 0, 0, 0.72); }
 /* ---------- 内容容器 ---------- */
 .wrap { max-width: 980px; margin: 0 auto; padding: 0 22px; }
 .wrap-narrow { max-width: 680px; margin: 0 auto; padding: 0 22px; }
-.page-body { padding: 56px 0 80px; }
+.page-body { padding-top: 56px; padding-bottom: 80px; }
 
 /* ---------- 页面头部 ---------- */
 .hero { padding: 76px 0 44px; text-align: center; }
@@ -151,7 +151,6 @@ body.dark .topbar { background: rgba(0, 0, 0, 0.72); }
 .filters-vertical .filter { width: 100%; text-align: left; }
 .todo-main { min-width: 0; }
 .app-layout .card + .card { margin-top: 0; }
-.tabbar { display: none; }
 .mobile-crumbs { display: none; }
 
 /* ---------- 卡片 ---------- */
@@ -283,8 +282,16 @@ body.dark input:focus, body.dark select:focus {
 .add-row { flex-wrap: wrap; }
 .add-row input[type="date"] { flex: 0 0 auto; width: auto; }
 
-/* 添加区放在列表底部，所有控件统一高度与圆角 */
-.add-panel { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
+/* 添加区吸在页面底部，任务再多也随时能添加 */
+.add-panel {
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+    margin: 22px -36px 0;
+    padding: 20px 36px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+}
 .add-row { align-items: stretch; }
 .add-row input,
 .add-row select,
@@ -640,7 +647,7 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     .folder-delete { opacity: 1; }
     .folder-edit { display: inline-flex; }
 
-    /* 手机上只显示当前 tab：左侧文件夹，右侧任务 */
+    /* 手机上只显示当前页：文件夹列表或对应任务 */
     body[data-tab="tasks"] .sidebar { display: none; }
     body[data-tab="folders"] .todo-main { display: none; }
     body[data-tab="folders"] .todo-head p { display: none; }
@@ -671,39 +678,9 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
         white-space: nowrap;
     }
 
-    .tabbar {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 30;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        background: rgba(245, 245, 247, 0.86);
-        backdrop-filter: saturate(180%) blur(20px);
-        -webkit-backdrop-filter: saturate(180%) blur(20px);
-        border-top: 1px solid var(--line);
-        padding-bottom: env(safe-area-inset-bottom);
+    .add-panel {
+        margin-left: -24px;
+        margin-right: -24px;
+        padding: 18px 24px calc(14px + env(safe-area-inset-bottom));
     }
-    body.dark .tabbar { background: rgba(0, 0, 0, 0.78); }
-
-    .tab {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 2px;
-        padding: 7px 0 6px;
-        border-radius: 0;
-        background: none;
-        color: var(--text-3);
-        font-size: 11px;
-        line-height: 1.2;
-    }
-    .tab:hover { background: none; color: var(--text-2); }
-    .tab.active { background: none; color: var(--blue); }
-    .tab-icon { font-size: 17px; line-height: 1; }
-
-    body { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
-    .toast { bottom: calc(70px + env(safe-area-inset-bottom)); }
 }

@@ -18,13 +18,13 @@
 <div class="wrap page-body">
     <header class="page-head todo-head">
         <h1>待办清单</h1>
-        <p>拖住任务可以调整顺序；桌面端把任务拖到左侧文件夹即可归类。</p>
+        <p>拖住任务可以调整顺序；桌面端把任务拖到左侧任务列表即可归类。</p>
     </header>
 
     <div class="app-layout">
         <aside class="card sidebar">
             <div class="side-group side-folders">
-                <span class="side-label">文件夹</span>
+                <span class="side-label">任务列表</span>
                 <div class="folder-chips folder-nav" id="folderChips"></div>
             </div>
 
@@ -58,7 +58,7 @@
 
         <main class="card todo-main">
             <div class="mobile-crumbs">
-                <button type="button" id="backToFolders" class="back-btn">‹ 文件夹</button>
+                <button type="button" id="backToFolders" class="back-btn">‹ 任务列表</button>
                 <span class="crumbs-title" id="folderTitle">全部</span>
             </div>
 
@@ -110,17 +110,6 @@
             </div>
         </main>
     </div>
-
-    <nav class="tabbar" aria-label="移动端导航">
-        <button type="button" class="tab active" data-tab="folders" aria-selected="true">
-            <span class="tab-icon" aria-hidden="true">▣</span>
-            <span>文件夹</span>
-        </button>
-        <button type="button" class="tab" data-tab="tasks" aria-selected="false">
-            <span class="tab-icon" aria-hidden="true">☰</span>
-            <span>任务</span>
-        </button>
-    </nav>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden>
@@ -247,7 +236,7 @@
 
         try {
             const data = JSON.parse(saved);
-            if (!Array.isArray(data)) throw new Error("不是文件夹数组");
+            if (!Array.isArray(data)) throw new Error("不是任务列表数组");
             const seen = new Set();
             return data.map(normalizeFolder).filter(Boolean).filter(function (folder) {
                 if (seen.has(folder.id)) return false;
@@ -294,7 +283,7 @@
             localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders));
         } catch (error) {
             console.warn("保存文件夹失败：", error);
-            showToast("保存文件夹失败：浏览器存储不可用");
+            showToast("保存任务列表失败：浏览器存储不可用");
         }
     }
 
@@ -385,12 +374,13 @@
     }
 
     // 自动：未完成排前面，再按优先级，最后按截止日期
-    // 手动：完全按用户拖出来的 order 排
+    // 手动：同样把已完成沉底，其余按用户拖出来的 order 排
     function sortTasks(items, mode) {
         const how = mode || sortMode;
 
         if (how === "manual") {
             return items.slice().sort(function (a, b) {
+                if (a.done !== b.done) return a.done ? 1 : -1;
                 const byOrder = (a.order ?? 0) - (b.order ?? 0);
                 if (byOrder !== 0) return byOrder;
                 return a.id.localeCompare(b.id);
@@ -593,7 +583,7 @@
 
     function makeFolderSelect(selectedId) {
         const select = document.createElement("select");
-        select.setAttribute("aria-label", "文件夹");
+        select.setAttribute("aria-label", "任务列表");
 
         const none = document.createElement("option");
         none.value = "";
@@ -612,10 +602,10 @@
     }
 
     function folderLabel(value) {
-        if (value === "all") return "全部任务";
+        if (value === "all") return "全部";
         if (value === "") return "未分类";
         const folder = folders.find(f => f.id === value);
-        return folder ? folder.name : "全部任务";
+        return folder ? folder.name : "全部";
     }
 
     function updateFolderTitle() {
@@ -630,7 +620,7 @@
     }
 
     function createFolder() {
-        const name = prompt("新文件夹名称");
+        const name = prompt("新任务列表名称");
         if (name === null) return;
 
         const trimmed = name.trim();
@@ -646,7 +636,7 @@
     }
 
     function renameFolder(folder) {
-        const name = prompt("重命名文件夹", folder.name);
+        const name = prompt("重命名任务列表", folder.name);
         if (name === null) return;
 
         const trimmed = name.trim();
@@ -661,8 +651,8 @@
     function deleteFolder(folder) {
         const count = tasks.filter(t => t.folderId === folder.id).length;
         const message = count === 0
-            ? `删除文件夹「${folder.name}」？`
-            : `删除文件夹「${folder.name}」？其中 ${count} 项任务会移到未分类。`;
+            ? `删除任务列表「${folder.name}」？`
+            : `删除任务列表「${folder.name}」？其中 ${count} 项任务会移到未分类。`;
         if (!confirm(message)) return;
 
         for (const task of tasks) {
@@ -743,7 +733,7 @@
                 rename.className = "folder-edit";
                 rename.textContent = "✎";
                 rename.title = `重命名「${folder.name}」`;
-                rename.setAttribute("aria-label", `重命名文件夹 ${folder.name}`);
+                rename.setAttribute("aria-label", `重命名任务列表 ${folder.name}`);
                 rename.addEventListener("click", function (event) {
                     event.stopPropagation();
                     renameFolder(folder);
@@ -754,7 +744,7 @@
                 remove.className = "folder-delete";
                 remove.textContent = "×";
                 remove.title = `删除「${folder.name}」`;
-                remove.setAttribute("aria-label", `删除文件夹 ${folder.name}`);
+                remove.setAttribute("aria-label", `删除任务列表 ${folder.name}`);
                 remove.addEventListener("click", function (event) {
                     event.stopPropagation();
                     deleteFolder(folder);
@@ -775,7 +765,7 @@
         const add = document.createElement("button");
         add.type = "button";
         add.className = "folder-item folder-new";
-        add.textContent = "＋ 新建文件夹";
+        add.textContent = "＋ 新建任务列表";
         add.addEventListener("click", createFolder);
         folderChips.appendChild(add);
 
@@ -863,7 +853,7 @@
         const handle = document.createElement("span");
         handle.className = "drag-handle";
         handle.textContent = "⠿";
-        handle.title = "拖动排序，或拖到左侧文件夹";
+        handle.title = "拖动排序，或拖到左侧任务列表";
         handle.setAttribute("aria-hidden", "true");
 
         const checkbox = document.createElement("input");
@@ -1099,10 +1089,10 @@
         ).length;
 
         let text = tasks.length === 0
-            ? "支持截止日期、重复、文件夹、搜索和导入导出"
+            ? "支持截止日期、重复、任务列表、搜索和导入导出"
             : `共 ${tasks.length} 项 · 未完成 ${remaining} · 已完成 ${done}`;
         if (overdue > 0) text += ` · 逾期 ${overdue}`;
-        if (activeFolder) text += ` · 文件夹「${activeFolder.name}」`;
+        if (activeFolder) text += ` · 任务列表「${activeFolder.name}」`;
 
         const query = searchInput.value.trim();
         if (query !== "") text += ` · 搜索「${shorten(query)}」`;
@@ -1333,18 +1323,9 @@
         importFile.value = "";   // 允许连续导入同一个文件
     });
 
-    // 手机端两个 tab：文件夹列表在左（默认），任务在右
-    const tabButtons = [...document.querySelectorAll(".tab")];
-
+    // 手机端：文件夹列表页 -> 任务页，靠返回按钮切换
     function setTab(name) {
         document.body.dataset.tab = name;
-
-        for (const btn of tabButtons) {
-            const on = btn.dataset.tab === name;
-            btn.classList.toggle("active", on);
-            btn.setAttribute("aria-selected", on ? "true" : "false");
-        }
-
         updateFolderTitle();
     }
 
@@ -1352,13 +1333,6 @@
         setTab("folders");
         window.scrollTo({ top: 0 });
     });
-
-    for (const btn of tabButtons) {
-        btn.addEventListener("click", function () {
-            setTab(btn.dataset.tab);
-            window.scrollTo({ top: 0 });
-        });
-    }
 
     setTab("folders");
     updateSortSelect();
