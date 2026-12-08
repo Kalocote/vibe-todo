@@ -57,23 +57,6 @@
         </aside>
 
         <main class="card todo-main">
-            <div class="input-row add-row">
-                <input id="taskInput" placeholder="要做什么？" aria-label="任务内容">
-                <select id="prioritySelect" aria-label="优先级">
-                    <option value="medium">中</option>
-                    <option value="high">高</option>
-                    <option value="low">低</option>
-                </select>
-                <input id="dueInput" type="date" aria-label="截止日期（可选）" title="截止日期（可选）">
-                <select id="repeatSelect" aria-label="重复">
-                    <option value="none">不重复</option>
-                    <option value="daily">每天</option>
-                    <option value="weekly">每周</option>
-                    <option value="monthly">每月</option>
-                </select>
-                <button id="addBtn">添加</button>
-            </div>
-
             <div class="toolbar">
                 <div class="search-wrap" id="searchWrap">
                     <button id="searchToggle" class="icon-btn" type="button"
@@ -91,6 +74,25 @@
             </div>
 
             <ul class="task-list" id="taskList"></ul>
+
+            <div class="add-panel">
+                <div class="input-row add-row">
+                    <input id="taskInput" placeholder="要做什么？" aria-label="任务内容">
+                    <select id="prioritySelect" aria-label="优先级">
+                        <option value="medium">中</option>
+                        <option value="high">高</option>
+                        <option value="low">低</option>
+                    </select>
+                    <input id="dueInput" type="date" aria-label="截止日期（可选）" title="截止日期（可选）">
+                    <select id="repeatSelect" aria-label="重复">
+                        <option value="none">不重复</option>
+                        <option value="daily">每天</option>
+                        <option value="weekly">每周</option>
+                        <option value="monthly">每月</option>
+                    </select>
+                    <button id="addBtn">添加</button>
+                </div>
+            </div>
 
             <div class="todo-footer">
                 <p class="hint" id="hint"></p>
@@ -648,13 +650,27 @@
     function renderFolders() {
         folderChips.innerHTML = "";
 
-        function makeChip(value, label, folder) {
+        function makeRow(value, label, folder) {
+            const row = document.createElement("div");
+            row.className = "folder-row";
+            if (currentFolder === value) row.classList.add("active");
+
             const btn = document.createElement("button");
             btn.type = "button";
-            btn.className = "folder-chip";
-            btn.textContent = label;
-            if (currentFolder === value) btn.classList.add("active");
+            btn.className = "folder-item";
+            btn.dataset.folder = value;
             if (folder) btn.title = "双击重命名";
+
+            const name = document.createElement("span");
+            name.className = "folder-name";
+            name.textContent = label;
+
+            const count = document.createElement("span");
+            count.className = "folder-count";
+            count.dataset.folder = value;
+            count.textContent = "0";
+
+            btn.append(name, count);
 
             btn.addEventListener("click", function () {
                 selectFolder(value);
@@ -667,18 +683,20 @@
 
             // 任务可以拖到文件夹上完成归类（"全部"不是真实文件夹，跳过）
             if (value !== "all") {
-                btn.addEventListener("dragover", function (event) {
+                row.addEventListener("dragover", function (event) {
                     if (!draggedTaskId) return;
                     event.preventDefault();
                     if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-                    btn.classList.add("drop-target");
+                    row.classList.add("drop-target");
                 });
-                btn.addEventListener("dragleave", function () {
-                    btn.classList.remove("drop-target");
+                row.addEventListener("dragleave", function (event) {
+                    if (!row.contains(event.relatedTarget)) {
+                        row.classList.remove("drop-target");
+                    }
                 });
-                btn.addEventListener("drop", function (event) {
+                row.addEventListener("drop", function (event) {
                     event.preventDefault();
-                    btn.classList.remove("drop-target");
+                    row.classList.remove("drop-target");
                     if (!draggedTaskId) return;
                     const id = draggedTaskId;
                     draggedTaskId = null;
@@ -686,34 +704,51 @@
                 });
             }
 
-            folderChips.appendChild(btn);
+            row.appendChild(btn);
+
+            if (folder) {
+                const remove = document.createElement("button");
+                remove.type = "button";
+                remove.className = "folder-delete";
+                remove.textContent = "×";
+                remove.title = `删除「${folder.name}」`;
+                remove.setAttribute("aria-label", `删除文件夹 ${folder.name}`);
+                remove.addEventListener("click", function (event) {
+                    event.stopPropagation();
+                    deleteFolder(folder);
+                });
+                row.appendChild(remove);
+            }
+
+            folderChips.appendChild(row);
         }
 
-        makeChip("all", "全部", null);
-        makeChip("", "未分类", null);
+        makeRow("all", "全部", null);
+        makeRow("", "未分类", null);
         for (const folder of folders) {
-            makeChip(folder.id, folder.name, folder);
+            makeRow(folder.id, folder.name, folder);
         }
 
         const add = document.createElement("button");
         add.type = "button";
-        add.className = "folder-chip folder-add";
-        add.textContent = "＋ 文件夹";
-        add.title = "新建文件夹";
+        add.className = "folder-item folder-new";
+        add.textContent = "＋ 新建文件夹";
         add.addEventListener("click", createFolder);
         folderChips.appendChild(add);
+    }
 
-        // 选中具体文件夹时才提供删除，避免误删
-        const active = folders.find(f => f.id === currentFolder);
-        if (active) {
-            const remove = document.createElement("button");
-            remove.type = "button";
-            remove.className = "folder-chip folder-remove";
-            remove.textContent = `删除「${active.name}」`;
-            remove.addEventListener("click", function () {
-                deleteFolder(active);
-            });
-            folderChips.appendChild(remove);
+    function updateFolderCounts() {
+        for (const el of folderChips.querySelectorAll(".folder-count")) {
+            const value = el.dataset.folder;
+            let count;
+            if (value === "all") {
+                count = tasks.length;
+            } else if (value === "") {
+                count = tasks.filter(t => t.folderId === "").length;
+            } else {
+                count = tasks.filter(t => t.folderId === value).length;
+            }
+            el.textContent = count;
         }
     }
 
@@ -1010,6 +1045,7 @@
         }
 
         updateFilterCounts();
+        updateFolderCounts();
 
         const remaining = tasks.filter(t => !t.done).length;
         const done = tasks.length - remaining;
