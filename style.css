@@ -151,6 +151,7 @@ body.dark .topbar { background: rgba(0, 0, 0, 0.72); }
 .filters-vertical .filter { width: 100%; text-align: left; }
 .todo-main { min-width: 0; }
 .app-layout .card + .card { margin-top: 0; }
+.tabbar { display: none; }
 
 /* ---------- 卡片 ---------- */
 .card {
@@ -433,6 +434,10 @@ body.dark .folder-item:hover { background: rgba(255, 255, 255, 0.1); color: var(
 .folder-new:hover { background: rgba(0, 0, 0, 0.05); color: var(--text-2); }
 body.dark .folder-new { border-color: rgba(255, 255, 255, 0.2); }
 body.dark .folder-new:hover { background: rgba(255, 255, 255, 0.08); }
+.folder-actions { display: none; gap: 8px; margin-top: 8px; }
+.folder-actions .btn-small { flex: 1; }
+.folder-actions-delete { color: var(--red); }
+.folder-actions-delete:hover { background: rgba(255, 59, 48, 0.12); color: var(--red); }
 .folder-row.drop-target { background: var(--blue); }
 .folder-row.drop-target .folder-item,
 .folder-row.drop-target .folder-item:hover { background: var(--blue); color: #fff; }
@@ -608,9 +613,50 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     .task-action { padding: 8px 6px; }
 
     .app-layout { grid-template-columns: 1fr; }
-    .sidebar { position: static; order: 2; }
-    .todo-main { order: 1; }
+    .sidebar { position: static; }
     .filters-vertical { flex-direction: row; }
     .filters-vertical .filter { width: auto; }
     .drag-handle { display: none; }
+    .folder-delete { opacity: 1; }
+    .folder-actions { display: flex; }
+
+    /* 手机上只显示当前 tab：左侧任务，右侧文件夹 */
+    body[data-tab="tasks"] .sidebar { display: none; }
+    body[data-tab="folders"] .todo-main { display: none; }
+
+    .tabbar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 30;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        background: rgba(245, 245, 247, 0.86);
+        backdrop-filter: saturate(180%) blur(20px);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
+        border-top: 1px solid var(--line);
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    body.dark .tabbar { background: rgba(0, 0, 0, 0.78); }
+
+    .tab {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        padding: 7px 0 6px;
+        border-radius: 0;
+        background: none;
+        color: var(--text-3);
+        font-size: 11px;
+        line-height: 1.2;
+    }
+    .tab:hover { background: none; color: var(--text-2); }
+    .tab.active { background: none; color: var(--blue); }
+    .tab-icon { font-size: 17px; line-height: 1; }
+
+    body { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+    .toast { bottom: calc(70px + env(safe-area-inset-bottom)); }
 }

@@ -23,12 +23,12 @@
 
     <div class="app-layout">
         <aside class="card sidebar">
-            <div class="side-group">
+            <div class="side-group side-folders">
                 <span class="side-label">文件夹</span>
                 <div class="folder-chips folder-nav" id="folderChips"></div>
             </div>
 
-            <div class="side-group">
+            <div class="side-group side-status">
                 <span class="side-label">状态</span>
                 <div class="filters filters-vertical">
                     <button class="filter btn-secondary btn-small active" data-filter="all">全部<span class="filter-count" data-count="all">0</span></button>
@@ -37,7 +37,7 @@
                 </div>
             </div>
 
-            <div class="side-group">
+            <div class="side-group side-priority">
                 <span class="side-label">优先级</span>
                 <select id="priorityFilter" aria-label="按优先级筛选">
                     <option value="all">全部优先级</option>
@@ -47,7 +47,7 @@
                 </select>
             </div>
 
-            <div class="side-group">
+            <div class="side-group side-sort">
                 <span class="side-label">排序</span>
                 <select id="sortMode" aria-label="排序方式">
                     <option value="auto">自动排序</option>
@@ -105,6 +105,17 @@
             </div>
         </main>
     </div>
+
+    <nav class="tabbar" aria-label="移动端导航">
+        <button type="button" class="tab active" data-tab="tasks" aria-selected="true">
+            <span class="tab-icon" aria-hidden="true">☰</span>
+            <span>任务</span>
+        </button>
+        <button type="button" class="tab" data-tab="folders" aria-selected="false">
+            <span class="tab-icon" aria-hidden="true">▣</span>
+            <span>文件夹</span>
+        </button>
+    </nav>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden>
@@ -735,6 +746,32 @@
         add.textContent = "＋ 新建文件夹";
         add.addEventListener("click", createFolder);
         folderChips.appendChild(add);
+
+        // 手机上不方便双击/悬停，选中文件夹后给明确的按钮
+        const activeFolder = folders.find(f => f.id === currentFolder);
+        if (activeFolder) {
+            const actions = document.createElement("div");
+            actions.className = "folder-actions";
+
+            const rename = document.createElement("button");
+            rename.type = "button";
+            rename.className = "btn-secondary btn-small";
+            rename.textContent = "重命名";
+            rename.addEventListener("click", function () {
+                renameFolder(activeFolder);
+            });
+
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "btn-secondary btn-small folder-actions-delete";
+            remove.textContent = "删除";
+            remove.addEventListener("click", function () {
+                deleteFolder(activeFolder);
+            });
+
+            actions.append(rename, remove);
+            folderChips.appendChild(actions);
+        }
     }
 
     function updateFolderCounts() {
@@ -1288,6 +1325,27 @@
         importFile.value = "";   // 允许连续导入同一个文件
     });
 
+    // 手机端两个 tab：任务列表在左，文件夹在右
+    const tabButtons = [...document.querySelectorAll(".tab")];
+
+    function setTab(name) {
+        document.body.dataset.tab = name;
+
+        for (const btn of tabButtons) {
+            const on = btn.dataset.tab === name;
+            btn.classList.toggle("active", on);
+            btn.setAttribute("aria-selected", on ? "true" : "false");
+        }
+    }
+
+    for (const btn of tabButtons) {
+        btn.addEventListener("click", function () {
+            setTab(btn.dataset.tab);
+            window.scrollTo({ top: 0 });
+        });
+    }
+
+    setTab("tasks");
     updateSortSelect();
     renderFolders();
     render();
