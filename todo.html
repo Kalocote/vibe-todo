@@ -57,6 +57,11 @@
         </aside>
 
         <main class="card todo-main">
+            <div class="mobile-crumbs">
+                <button type="button" id="backToFolders" class="back-btn">‹ 文件夹</button>
+                <span class="crumbs-title" id="folderTitle">全部</span>
+            </div>
+
             <div class="toolbar">
                 <div class="search-wrap" id="searchWrap">
                     <button id="searchToggle" class="icon-btn" type="button"
@@ -107,13 +112,13 @@
     </div>
 
     <nav class="tabbar" aria-label="移动端导航">
-        <button type="button" class="tab active" data-tab="tasks" aria-selected="true">
-            <span class="tab-icon" aria-hidden="true">☰</span>
-            <span>任务</span>
-        </button>
-        <button type="button" class="tab" data-tab="folders" aria-selected="false">
+        <button type="button" class="tab active" data-tab="folders" aria-selected="true">
             <span class="tab-icon" aria-hidden="true">▣</span>
             <span>文件夹</span>
+        </button>
+        <button type="button" class="tab" data-tab="tasks" aria-selected="false">
+            <span class="tab-icon" aria-hidden="true">☰</span>
+            <span>任务</span>
         </button>
     </nav>
 </div>
@@ -137,6 +142,8 @@
     const priorityFilter = document.querySelector("#priorityFilter");
     const sortModeSelect = document.querySelector("#sortMode");
     const folderChips = document.querySelector("#folderChips");
+    const backToFolders = document.querySelector("#backToFolders");
+    const folderTitle = document.querySelector("#folderTitle");
     const list = document.querySelector("#taskList");
     const hint = document.querySelector("#hint");
     const filterBtns = document.querySelectorAll(".filter");
@@ -604,10 +611,22 @@
         return select;
     }
 
-    function selectFolder(value) {
+    function folderLabel(value) {
+        if (value === "all") return "全部任务";
+        if (value === "") return "未分类";
+        const folder = folders.find(f => f.id === value);
+        return folder ? folder.name : "全部任务";
+    }
+
+    function updateFolderTitle() {
+        folderTitle.textContent = folderLabel(currentFolder);
+    }
+
+    function selectFolder(value, openTasks) {
         currentFolder = value;
         renderFolders();
         render();
+        if (openTasks) setTab("tasks");
     }
 
     function createFolder() {
@@ -684,7 +703,8 @@
             btn.append(name, count);
 
             btn.addEventListener("click", function () {
-                selectFolder(value);
+                // 手机上点文件夹直接进入它的任务；桌面端只切换筛选
+                selectFolder(value, window.matchMedia("(max-width: 640px)").matches);
             });
             if (folder) {
                 btn.addEventListener("dblclick", function () {
@@ -718,6 +738,17 @@
             row.appendChild(btn);
 
             if (folder) {
+                const rename = document.createElement("button");
+                rename.type = "button";
+                rename.className = "folder-edit";
+                rename.textContent = "✎";
+                rename.title = `重命名「${folder.name}」`;
+                rename.setAttribute("aria-label", `重命名文件夹 ${folder.name}`);
+                rename.addEventListener("click", function (event) {
+                    event.stopPropagation();
+                    renameFolder(folder);
+                });
+
                 const remove = document.createElement("button");
                 remove.type = "button";
                 remove.className = "folder-delete";
@@ -728,7 +759,8 @@
                     event.stopPropagation();
                     deleteFolder(folder);
                 });
-                row.appendChild(remove);
+
+                row.append(rename, remove);
             }
 
             folderChips.appendChild(row);
@@ -747,31 +779,7 @@
         add.addEventListener("click", createFolder);
         folderChips.appendChild(add);
 
-        // 手机上不方便双击/悬停，选中文件夹后给明确的按钮
-        const activeFolder = folders.find(f => f.id === currentFolder);
-        if (activeFolder) {
-            const actions = document.createElement("div");
-            actions.className = "folder-actions";
-
-            const rename = document.createElement("button");
-            rename.type = "button";
-            rename.className = "btn-secondary btn-small";
-            rename.textContent = "重命名";
-            rename.addEventListener("click", function () {
-                renameFolder(activeFolder);
-            });
-
-            const remove = document.createElement("button");
-            remove.type = "button";
-            remove.className = "btn-secondary btn-small folder-actions-delete";
-            remove.textContent = "删除";
-            remove.addEventListener("click", function () {
-                deleteFolder(activeFolder);
-            });
-
-            actions.append(rename, remove);
-            folderChips.appendChild(actions);
-        }
+        updateFolderTitle();
     }
 
     function updateFolderCounts() {
@@ -1325,7 +1333,7 @@
         importFile.value = "";   // 允许连续导入同一个文件
     });
 
-    // 手机端两个 tab：任务列表在左，文件夹在右
+    // 手机端两个 tab：文件夹列表在左（默认），任务在右
     const tabButtons = [...document.querySelectorAll(".tab")];
 
     function setTab(name) {
@@ -1336,7 +1344,14 @@
             btn.classList.toggle("active", on);
             btn.setAttribute("aria-selected", on ? "true" : "false");
         }
+
+        updateFolderTitle();
     }
+
+    backToFolders.addEventListener("click", function () {
+        setTab("folders");
+        window.scrollTo({ top: 0 });
+    });
 
     for (const btn of tabButtons) {
         btn.addEventListener("click", function () {
@@ -1345,7 +1360,7 @@
         });
     }
 
-    setTab("tasks");
+    setTab("folders");
     updateSortSelect();
     renderFolders();
     render();
