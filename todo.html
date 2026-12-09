@@ -71,7 +71,7 @@
                             <line x1="12.8" y1="12.8" x2="17" y2="17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></line>
                         </svg>
                     </button>
-                    <input id="searchInput" class="search-field" type="search"
+                    <input id="searchInput" class="search-field" type="text"
                            placeholder="搜索任务…" aria-label="搜索任务" tabindex="-1">
                     <button id="searchClear" class="search-clear" type="button"
                             aria-label="清空搜索" title="清空" hidden>×</button>
@@ -117,6 +117,19 @@
     <button id="toastAction" type="button" hidden></button>
 </div>
 
+<div class="modal" id="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <h2 class="modal-title" id="modalTitle"></h2>
+        <p class="modal-message" id="modalMessage" hidden></p>
+        <input id="modalInput" class="modal-input" type="text" hidden>
+        <p class="modal-error" id="modalError" hidden></p>
+        <div class="modal-actions">
+            <button id="modalCancel" type="button" class="btn-secondary btn-small">取消</button>
+            <button id="modalOk" type="button" class="btn-small">确定</button>
+        </div>
+    </div>
+</div>
+
 <script src="theme.js"></script>
 <script>
     const input = document.querySelector("#taskInput");
@@ -143,6 +156,13 @@
     const toast = document.querySelector("#toast");
     const toastText = document.querySelector("#toastText");
     const toastAction = document.querySelector("#toastAction");
+    const modal = document.querySelector("#modal");
+    const modalTitle = document.querySelector("#modalTitle");
+    const modalMessage = document.querySelector("#modalMessage");
+    const modalInput = document.querySelector("#modalInput");
+    const modalError = document.querySelector("#modalError");
+    const modalCancel = document.querySelector("#modalCancel");
+    const modalOk = document.querySelector("#modalOk");
 
     const STORAGE_KEY = "vibe-todo-tasks";
     const FOLDERS_KEY = "vibe-todo-folders";
@@ -417,6 +437,7 @@
             localStorage.setItem(SORT_KEY, sortMode);
         } catch (error) {
             console.warn("保存排序方式失败：", error);
+            showToast("排序方式保存失败：浏览器存储不可用");
         }
     }
 
@@ -434,6 +455,35 @@
 
     function byId(id) {
         return tasks.find(t => t.id === id);
+    }
+
+    function ensureValidCurrentFolder() {
+        if (currentFolder === "all" || currentFolder === "") return;
+        if (!folders.some(f => f.id === currentFolder)) {
+            currentFolder = "all";
+        }
+    }
+
+    // 手动排序用中点值插入，次数多了会出现很长小数；这里按当前顺序重新编号
+    function compactOrders() {
+        const sorted = tasks.slice().sort(function (a, b) {
+            const byDone = (a.done === b.done) ? 0 : (a.done ? 1 : -1);
+            if (byDone !== 0) return byDone;
+            const byOrder = (a.order ?? 0) - (b.order ?? 0);
+            if (byOrder !== 0) return byOrder;
+            return a.id.localeCompare(b.id);
+        });
+        sorted.forEach(function (task, index) {
+            task.order = index;
+        });
+    }
+
+    function clearTransientState() {
+        editingId = null;
+        draggedTaskId = null;
+        if (undoState) clearTimeout(undoState.timer);
+        undoState = null;
+        clearDropMarks();
     }
 
     function clearDropMarks() {
@@ -497,6 +547,7 @@
             byId(draggedId).order = value;
         }
 
+        compactOrders();
         saveSortMode();
         updateSortSelect();
         saveTasks();
@@ -505,11 +556,30 @@
         if (switched) showToast("已切换为手动排序");
     }
 
+    function moveTaskByKeyboard(taskId, direction) {
+        const visible = visibleTasks();
+        const index = visible.findIndex(t => t.id === taskId);
+        if (index === -1) return;
+
+        const targetIndex = index + direction;
+        if (targetIndex < 0 || targetIndex >= visible.length) return;
+
+        const target = visible[targetIndex];
+        reorderTask(taskId, target.id, direction > 0);
+
+        const row = [...list.querySelectorAll("li")].find(li => li.dataset.id === taskId);
+        const handle = row ? row.querySelector(".drag-handle") : null;
+        if (handle) handle.focus();
+    }
+
     function moveTaskToFolder(taskId, folderId) {
         const task = byId(taskId);
         if (!task || task.folderId === folderId) return;
 
+        // 移动后放到目标列表末尾：手动排序下也能保持顺序稳定
         task.folderId = folderId;
+        task.order = nextOrder();
+        compactOrders();
         saveTasks();
         render();
 
@@ -531,15 +601,119 @@
 
         toast.hidden = false;
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(hideToast, 6000);
+        toastTimer = setTimeout(hideToast, 5000);
     }
 
     function hideToast() {
         toast.hidden = true;
+        toastAction.hidden = true;
+        toastAction.onclick = null;
         clearTimeout(toastTimer);
     }
 
-    // 删除/清除后给一次后悔机会：保留操作前的完整快照
+    let modalResolve = null;
+    let modalFocusBack = null;
+
+    function closeModal(value) {
+        if (modal.hidden) return;
+        modal.hidden = true;
+        const resolve = modalResolve;
+        modalResolve = null;
+        if (resolve) resolve(value);
+        if (modalFocusBack && typeof modalFocusBack.focus === "function") {
+            modalFocusBack.focus();
+        }
+        modalFocusBack = null;
+    }
+
+    function openModal(options) {
+        return new Promise(function (resolve) {
+            if (!modal.hidden) closeModal(null);
+
+            modalResolve = resolve;
+            modalFocusBack = document.activeElement;
+            modalTitle.textContent = options.title || "";
+            modalMessage.textContent = options.message || "";
+            modalMessage.hidden = !options.message;
+            modalError.hidden = true;
+            modalError.textContent = "";
+
+            const hasInput = Boolean(options.input);
+            modalInput.hidden = !hasInput;
+            modalInput.value = options.value || "";
+            modalInput.placeholder = options.placeholder || "";
+            modalInput.maxLength = options.maxLength || 24;
+
+            modalCancel.hidden = Boolean(options.alert);
+            modalOk.textContent = options.okText || "确定";
+
+            modal.hidden = false;
+            if (hasInput) {
+                modalInput.focus();
+                modalInput.select();
+            } else {
+                modalOk.focus();
+            }
+        });
+    }
+
+    function submitModal() {
+        if (!modalInput.hidden && modalInput.value.trim() === "") {
+            modalError.textContent = "请输入内容";
+            modalError.hidden = false;
+            modalInput.focus();
+            return;
+        }
+        closeModal(modalInput.hidden ? true : modalInput.value);
+    }
+
+    modalOk.addEventListener("click", submitModal);
+    modalCancel.addEventListener("click", function () {
+        closeModal(modalInput.hidden ? false : null);
+    });
+    modal.addEventListener("click", function (event) {
+        if (event.target === modal) {
+            closeModal(modalInput.hidden ? false : null);
+        }
+    });
+    modalInput.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") submitModal();
+        if (event.key === "Escape") closeModal(null);
+    });
+    document.addEventListener("keydown", function (event) {
+        if (modal.hidden) return;
+        if (event.key === "Escape") {
+            event.preventDefault();
+            closeModal(modalInput.hidden ? false : null);
+        }
+    });
+
+    function askText(title, value, placeholder) {
+        return openModal({
+            title: title,
+            input: true,
+            value: value || "",
+            placeholder: placeholder || "",
+        });
+    }
+
+    function askConfirm(title, message, okText) {
+        return openModal({
+            title: title,
+            message: message,
+            okText: okText || "确定",
+        });
+    }
+
+    function showAlert(title, message) {
+        return openModal({
+            title: title,
+            message: message,
+            alert: true,
+        });
+    }
+
+    // 撤销：直接恢复操作前的完整状态，避免只补回任务导致顺序/筛选异常
     function offerUndo(snapshot, message) {
         if (undoState) clearTimeout(undoState.timer);
 
@@ -548,7 +722,7 @@
             timer: setTimeout(function () {
                 undoState = null;
                 hideToast();
-            }, 6000),
+            }, 5000),
         };
 
         showToast(message, "撤销", function () {
@@ -557,13 +731,49 @@
             const saved = undoState.snapshot;
             undoState = null;
 
-            for (const task of saved) {
-                if (!tasks.some(t => t.id === task.id)) tasks.push(task);
+            tasks = saved.tasks.map(t => ({ ...t }));
+            folders = saved.folders.map(f => ({ ...f }));
+            currentFolder = saved.currentFolder;
+            currentFilter = saved.currentFilter;
+            sortMode = saved.sortMode;
+            priorityFilter.value = saved.priorityFilter;
+            searchInput.value = saved.search;
+            searchClear.hidden = searchInput.value.trim() === "";
+            if (saved.searchOpen || searchInput.value.trim() !== "") {
+                searchWrap.classList.add("open");
+                searchToggle.setAttribute("aria-expanded", "true");
+                searchToggle.classList.toggle("active", true);
+                searchInput.tabIndex = 0;
+            } else {
+                setSearchOpen(false);
             }
+
+            clearTransientState();
+            ensureValidCurrentFolder();
+            for (const b of filterBtns) {
+                b.classList.toggle("active", b.dataset.filter === currentFilter);
+            }
+            updateSortSelect();
+            saveFolders();
             saveTasks();
+            saveSortMode();
+            renderFolders();
             render();
             hideToast();
         });
+    }
+
+    function snapshotState() {
+        return {
+            tasks: tasks.map(t => ({ ...t })),
+            folders: folders.map(f => ({ ...f })),
+            currentFolder: currentFolder,
+            currentFilter: currentFilter,
+            sortMode: sortMode,
+            priorityFilter: priorityFilter.value,
+            search: searchInput.value,
+            searchOpen: searchWrap.classList.contains("open"),
+        };
     }
 
     function shorten(text) {
@@ -619,8 +829,8 @@
         if (openTasks) setTab("tasks");
     }
 
-    function createFolder() {
-        const name = prompt("新任务列表名称");
+    async function createFolder() {
+        const name = await askText("新建任务列表", "", "输入名称");
         if (name === null) return;
 
         const trimmed = name.trim();
@@ -635,8 +845,8 @@
         input.focus();
     }
 
-    function renameFolder(folder) {
-        const name = prompt("重命名任务列表", folder.name);
+    async function renameFolder(folder) {
+        const name = await askText("重命名任务列表", folder.name, "输入新名称");
         if (name === null) return;
 
         const trimmed = name.trim();
@@ -648,13 +858,15 @@
         render();
     }
 
-    function deleteFolder(folder) {
+    async function deleteFolder(folder) {
         const count = tasks.filter(t => t.folderId === folder.id).length;
         const message = count === 0
             ? `删除任务列表「${folder.name}」？`
             : `删除任务列表「${folder.name}」？其中 ${count} 项任务会移到未分类。`;
-        if (!confirm(message)) return;
+        const ok = await askConfirm("删除任务列表", message, "删除");
+        if (!ok) return;
 
+        const snapshot = snapshotState();
         for (const task of tasks) {
             if (task.folderId === folder.id) task.folderId = "";
         }
@@ -663,8 +875,10 @@
 
         saveTasks();
         saveFolders();
+        ensureValidCurrentFolder();
         renderFolders();
         render();
+        offerUndo(snapshot, `已删除「${folder.name}」`);
     }
 
     function renderFolders() {
@@ -850,11 +1064,17 @@
             reorderTask(id, task.id, after);
         });
 
-        const handle = document.createElement("span");
+        const handle = document.createElement("button");
+        handle.type = "button";
         handle.className = "drag-handle";
         handle.textContent = "⠿";
-        handle.title = "拖动排序，或拖到左侧任务列表";
-        handle.setAttribute("aria-hidden", "true");
+        handle.title = "拖动排序，或聚焦后用上下方向键移动";
+        handle.setAttribute("aria-label", `调整「${task.text}」的顺序`);
+        handle.addEventListener("keydown", function (event) {
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+            event.preventDefault();
+            moveTaskByKeyboard(task.id, event.key === "ArrowUp" ? -1 : 1);
+        });
 
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
@@ -1131,7 +1351,7 @@
     }
 
     function deleteTask(task) {
-        const snapshot = tasks.map(t => ({ ...t }));
+        const snapshot = snapshotState();
         tasks = tasks.filter(t => t.id !== task.id);
         saveTasks();
         render();
@@ -1219,20 +1439,20 @@
         const doneCount = tasks.filter(t => t.done).length;
         if (doneCount === 0) return;
 
-        const snapshot = tasks.map(t => ({ ...t }));
+        const snapshot = snapshotState();
         tasks = tasks.filter(t => !t.done);
         saveTasks();
         render();
         offerUndo(snapshot, `已清除 ${doneCount} 项已完成任务`);
     });
 
-    function exportTasks() {
+    async function exportTasks() {
         if (tasks.length === 0) {
-            alert("还没有任务可以导出");
+            await showAlert("没有可导出的任务", "先添加一个任务，再导出。");
             return;
         }
 
-        // 连同文件夹一起导出，换台电脑导入后归属不会丢
+        // 连同任务列表一起导出，换台电脑导入后归属不会丢
         const payload = { format: "vibe-todo", version: 2, folders: folders, tasks: tasks };
         const json = JSON.stringify(payload, null, 2);
         const blob = new Blob([json], { type: "application/json" });
@@ -1260,7 +1480,7 @@
     function importTasks(file) {
         const reader = new FileReader();
 
-        reader.onload = function () {
+        reader.onload = async function () {
             try {
                 const data = JSON.parse(reader.result);
 
@@ -1276,7 +1496,7 @@
                     throw new Error("文件里不是任务列表");
                 }
 
-                // 先补上文件里的文件夹，再整理任务，归属才不会丢
+                // 先补上文件里的任务列表，再整理任务，归属才不会丢
                 for (const folder of rawFolders.map(normalizeFolder).filter(Boolean)) {
                     if (!folders.some(f => f.id === folder.id)) folders.push(folder);
                 }
@@ -1289,25 +1509,28 @@
                     }
                 }
 
-                const ok = confirm(
-                    `导入 ${imported.length} 项任务，替换当前的 ${tasks.length} 项？`
+                const ok = await askConfirm(
+                    "导入任务",
+                    `导入 ${imported.length} 项任务，替换当前的 ${tasks.length} 项？`,
+                    "导入"
                 );
                 if (!ok) return;
 
                 tasks = imported;
-                editingId = null;
+                clearTransientState();
+                ensureValidCurrentFolder();
                 saveFolders();
                 saveTasks();
                 renderFolders();
                 render();
                 showToast(`已导入 ${imported.length} 项任务`);
             } catch (error) {
-                alert("导入失败：" + error.message);
+                await showAlert("导入失败", error.message);
             }
         };
 
-        reader.onerror = function () {
-            alert("读取文件失败");
+        reader.onerror = async function () {
+            await showAlert("读取文件失败", "请确认选择的是有效的 JSON 文件。");
         };
 
         reader.readAsText(file);

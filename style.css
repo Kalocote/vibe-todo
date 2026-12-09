@@ -473,7 +473,10 @@ body.dark .folder-new:hover { background: rgba(255, 255, 255, 0.08); }
 /* 拖拽 */
 .drag-handle {
     flex: none;
+    border: 0;
+    background: none;
     color: var(--text-3);
+    font-family: inherit;
     font-size: 16px;
     line-height: 1;
     cursor: grab;
@@ -481,6 +484,12 @@ body.dark .folder-new:hover { background: rgba(255, 255, 255, 0.08); }
     user-select: none;
     opacity: 0.55;
     transition: opacity 0.2s var(--ease);
+}
+.drag-handle:focus-visible {
+    opacity: 1;
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+    border-radius: 4px;
 }
 .task-list li:hover .drag-handle { opacity: 1; }
 .drag-handle:active { cursor: grabbing; }
@@ -603,6 +612,47 @@ input[type="checkbox"] {
 body.dark .toast { background: rgba(58, 58, 60, 0.95); }
 .toast button { background: none; color: #0a84ff; padding: 0; font-size: 14px; }
 .toast button:hover { background: none; opacity: 0.8; }
+
+.modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+.modal[hidden] { display: none; }
+.modal-card {
+    width: min(420px, 100%);
+    padding: 24px;
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22);
+}
+.modal-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+.modal-message {
+    margin: 10px 0 0;
+    color: var(--text-2);
+    font-size: 15px;
+    line-height: 1.6;
+}
+.modal-input { width: 100%; margin-top: 16px; }
+.modal-error { margin: 10px 0 0; color: var(--red); font-size: 13px; }
+.modal-actions {
+    margin-top: 20px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
 
 /* ============================================================
    报告页 / 搜索结果页：统计标签 + 表格
