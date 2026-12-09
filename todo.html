@@ -59,7 +59,7 @@
         <main class="card todo-main">
             <div class="mobile-crumbs">
                 <button type="button" id="backToFolders" class="back-btn">‹ 任务列表</button>
-                <span class="crumbs-title" id="folderTitle">全部</span>
+                <span class="crumbs-title" id="folderTitle">全部任务</span>
             </div>
 
             <div class="toolbar">
@@ -83,18 +83,23 @@
             <div class="add-panel">
                 <div class="input-row add-row">
                     <input id="taskInput" placeholder="要做什么？" aria-label="任务内容">
-                    <select id="prioritySelect" aria-label="优先级">
-                        <option value="medium">中</option>
-                        <option value="high">高</option>
-                        <option value="low">低</option>
-                    </select>
-                    <input id="dueInput" type="date" aria-label="截止日期（可选）" title="截止日期（可选）">
-                    <select id="repeatSelect" aria-label="重复">
-                        <option value="none">不重复</option>
-                        <option value="daily">每天</option>
-                        <option value="weekly">每周</option>
-                        <option value="monthly">每月</option>
-                    </select>
+                    <button id="addOptionsBtn" class="add-options-btn" type="button"
+                            aria-label="更多添加选项" aria-expanded="false" aria-controls="addOptions"
+                            title="优先级、日期、重复">选项</button>
+                    <div class="add-options" id="addOptions">
+                        <select id="prioritySelect" aria-label="优先级">
+                            <option value="medium">中</option>
+                            <option value="high">高</option>
+                            <option value="low">低</option>
+                        </select>
+                        <input id="dueInput" type="date" aria-label="截止日期（可选）" title="截止日期（可选）">
+                        <select id="repeatSelect" aria-label="重复">
+                            <option value="none">不重复</option>
+                            <option value="daily">每天</option>
+                            <option value="weekly">每周</option>
+                            <option value="monthly">每月</option>
+                        </select>
+                    </div>
                     <button id="addBtn">添加</button>
                 </div>
             </div>
@@ -137,6 +142,9 @@
     const prioritySelect = document.querySelector("#prioritySelect");
     const repeatSelect = document.querySelector("#repeatSelect");
     const addBtn = document.querySelector("#addBtn");
+    const addPanel = document.querySelector(".add-panel");
+    const addOptions = document.querySelector("#addOptions");
+    const addOptionsBtn = document.querySelector("#addOptionsBtn");
     const searchInput = document.querySelector("#searchInput");
     const searchWrap = document.querySelector("#searchWrap");
     const searchToggle = document.querySelector("#searchToggle");
@@ -812,10 +820,10 @@
     }
 
     function folderLabel(value) {
-        if (value === "all") return "全部";
+        if (value === "all") return "全部任务";
         if (value === "") return "未分类";
         const folder = folders.find(f => f.id === value);
-        return folder ? folder.name : "全部";
+        return folder ? folder.name : "全部任务";
     }
 
     function updateFolderTitle() {
@@ -908,7 +916,7 @@
 
             btn.addEventListener("click", function () {
                 // 手机上点文件夹直接进入它的任务；桌面端只切换筛选
-                selectFolder(value, window.matchMedia("(max-width: 640px)").matches);
+                selectFolder(value, window.matchMedia("(max-width: 820px)").matches);
             });
             if (folder) {
                 btn.addEventListener("dblclick", function () {
@@ -970,11 +978,11 @@
             folderChips.appendChild(row);
         }
 
-        makeRow("all", "全部", null);
-        makeRow("", "未分类", null);
+        makeRow("all", "全部任务", null);
         for (const folder of folders) {
             makeRow(folder.id, folder.name, folder);
         }
+        makeRow("", "未分类", null);
 
         const add = document.createElement("button");
         add.type = "button";
@@ -1359,6 +1367,28 @@
     }
 
     addBtn.addEventListener("click", addTask);
+
+    // 手机上把优先级/日期/重复收进"选项"，让底部添加区保持一行
+    function syncAddPanelHeight() {
+        const height = Math.round(addPanel.getBoundingClientRect().height);
+        document.documentElement.style.setProperty("--add-panel-h", height + "px");
+    }
+
+    function setAddOptionsOpen(open) {
+        addOptionsBtn.setAttribute("aria-expanded", String(open));
+        addPanel.classList.toggle("options-open", open);
+        syncAddPanelHeight();
+    }
+
+    addOptionsBtn.addEventListener("click", function () {
+        setAddOptionsOpen(addOptionsBtn.getAttribute("aria-expanded") !== "true");
+    });
+
+    if (window.ResizeObserver) {
+        new ResizeObserver(syncAddPanelHeight).observe(addPanel);
+    }
+    window.addEventListener("resize", syncAddPanelHeight);
+    syncAddPanelHeight();
 
     input.addEventListener("keydown", function (event) {
         if (event.key === "Enter") addTask();
