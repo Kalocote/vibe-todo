@@ -167,7 +167,9 @@ body.dark .topbar { background: rgba(0, 0, 0, 0.72); }
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 40px rgba(0, 0, 0, 0.05);
 }
 body.dark .card {
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 40px rgba(0, 0, 0, 0.35);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+                0 1px 2px rgba(0, 0, 0, 0.5),
+                0 12px 40px rgba(0, 0, 0, 0.35);
 }
 .card + .card { margin-top: 20px; }
 
@@ -186,6 +188,19 @@ button, .btn {
 button:hover, .btn:hover { background: var(--blue-hover); }
 button:active, .btn:active { transform: scale(0.97); }  /* 点击微缩放反馈 */
 button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* 键盘用户能清楚看到焦点；鼠标点击不显示 */
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+}
+body.dark button:focus-visible,
+body.dark a:focus-visible,
+body.dark [tabindex]:focus-visible {
+    outline-color: #0a84ff;
+}
 
 .btn-secondary {
     background: rgba(0, 0, 0, 0.05);
@@ -316,6 +331,25 @@ body.dark input:focus, body.dark select:focus {
 .todo-main .toolbar { margin-top: 0; }
 .toolbar select { cursor: pointer; margin-left: auto; }
 
+/* 主区标题：让用户不靠左栏也知道当前在哪个列表 */
+.list-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+    margin-bottom: 14px;
+}
+.list-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.list-count { flex: none; color: var(--text-3); font-size: 13px; }
+
 /* 搜索：平时只露一个放大镜，点开才展开输入框 */
 .search-wrap { display: flex; align-items: center; flex: 1; min-width: 0; gap: 8px; }
 .icon-btn {
@@ -360,8 +394,8 @@ body.dark .icon-btn.active { background: var(--blue); color: #fff; }
 
 .search-clear {
     flex: none;
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border-radius: 50%;
     background: rgba(0, 0, 0, 0.06);
@@ -428,10 +462,10 @@ body.dark .folder-row.active .folder-item:hover { background: rgba(255, 255, 255
 .folder-row.active .folder-count { color: var(--text-2); }
 .folder-delete {
     flex: none;
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
     padding: 0;
-    margin-right: 4px;
+    margin-right: 2px;
     border-radius: 50%;
     background: transparent;
     color: var(--text-3);
@@ -445,8 +479,8 @@ body.dark .folder-row.active .folder-item:hover { background: rgba(255, 255, 255
     display: none;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
     padding: 0;
     border-radius: 50%;
     background: transparent;
@@ -520,12 +554,32 @@ body.dark .folder-new:hover { background: rgba(255, 255, 255, 0.08); }
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 16px 4px;
+    padding: 16px 10px;
+    margin: 0 -6px;
     border-top: 1px solid var(--line);
+    border-radius: 12px;
+    transition: background 0.15s var(--ease);
 }
 .task-list li:first-child { border-top: none; }
+.task-list li:hover { background: rgba(0, 0, 0, 0.035); }
+.task-list li.empty:hover { background: none; }
+body.dark .task-list li:hover { background: rgba(255, 255, 255, 0.05); }
+body.dark .task-list li.empty:hover { background: none; }
 .task-list .text { flex: 1; min-width: 0; font-size: 15px; transition: opacity 0.2s var(--ease); }
 .task-list li.done .text { text-decoration: line-through; opacity: 0.62; }
+
+/* 已完成分组：用伪元素做小标题，不增加列表项，排序逻辑不受影响 */
+.task-list li.done-start { position: relative; margin-top: 34px; }
+.task-list li.done-start::before {
+    content: "已完成";
+    position: absolute;
+    top: -26px;
+    left: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-3);
+}
 
 .task-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .task-main .text { word-break: break-word; }
@@ -550,6 +604,12 @@ body.dark .repeat-chip { color: #0a84ff; }
 body.dark .folder-tag { background: rgba(255, 255, 255, 0.1); }
 
 .task-action {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 36px;
     background: none;
     color: var(--text-3);
     padding: 6px 8px;
@@ -594,6 +654,20 @@ input[type="checkbox"] {
     cursor: pointer;
     accent-color: var(--blue);
     flex: none;
+}
+.check-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
+    cursor: pointer;
+}
+/* 把复选框的点击范围向四周扩大 12px，但视觉大小不变 */
+.check-wrap::before {
+    content: "";
+    position: absolute;
+    inset: -12px;
+    border-radius: 50%;
 }
 .todo-footer {
     display: flex;
@@ -672,6 +746,7 @@ body.dark .toast { background: rgba(58, 58, 60, 0.95); }
     justify-content: flex-end;
     gap: 10px;
 }
+.modal-actions button { min-height: 40px; }
 
 /* ============================================================
    报告页 / 搜索结果页：统计标签 + 表格
@@ -707,11 +782,12 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     .page-head h1 { font-size: 28px; }
     .page-head p { display: none; }
     body[data-tab="tasks"] .page-head { display: none; }
+    .list-head { display: none; }
     .input-row { flex-wrap: wrap; }
     .input-row input { flex-basis: 100%; }
     .add-row input[type="date"] { flex-basis: auto; }
     .todo-footer { flex-direction: column; align-items: flex-start; }
-    .task-action { padding: 8px 6px; }
+    .task-action { min-width: 44px; min-height: 44px; padding: 8px 6px; }
 
     .app-layout { grid-template-columns: 1fr; }
     .sidebar {
@@ -722,8 +798,9 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     .filters-vertical { flex-direction: row; }
     .filters-vertical .filter { width: auto; }
     .drag-handle { display: none; }
-    .folder-delete { opacity: 1; }
-    .folder-edit { display: inline-flex; }
+    .folder-delete { opacity: 1; width: 32px; height: 32px; }
+    .folder-edit { display: inline-flex; width: 32px; height: 32px; }
+    input[type="checkbox"] { width: 22px; height: 22px; }
 
     /* 手机上添加区默认只占一行，"选项"点开才显示优先级/日期/重复 */
     .add-row { flex-wrap: wrap; }
@@ -776,6 +853,9 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     }
     .back-btn {
         flex: none;
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
         padding: 2px 0;
         background: none;
         color: var(--blue);
@@ -796,5 +876,22 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
         margin-left: -24px;
         margin-right: -24px;
         padding: 18px 24px calc(14px + env(safe-area-inset-bottom));
+    }
+}
+
+/* 桌面鼠标：任务操作按钮默认隐藏，悬停或键盘聚焦时出现 */
+@media (min-width: 821px) and (hover: hover) and (pointer: fine) {
+    .task-action { opacity: 0; transition: opacity 0.15s var(--ease); }
+    .task-list li:hover .task-action,
+    .task-list li:focus-within .task-action { opacity: 1; }
+}
+
+/* 尊重系统"减少动态效果"设置 */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }
