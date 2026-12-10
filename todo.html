@@ -6,7 +6,7 @@
 <title>待办清单</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="todo-page">
 
 <nav class="topbar">
     <div class="topbar-inner">
@@ -177,6 +177,7 @@
     const prioritySelect = document.querySelector("#prioritySelect");
     const repeatSelect = document.querySelector("#repeatSelect");
     const addPanel = document.querySelector(".add-panel");
+    const todoFooter = document.querySelector(".todo-footer");
     const addOptions = document.querySelector("#addOptions");
     const addOptionsBtn = document.querySelector("#addOptionsBtn");
     const searchInput = document.querySelector("#searchInput");
@@ -977,6 +978,7 @@
             btn.className = "folder-item";
             btn.dataset.folder = value;
             if (folder) btn.title = "双击重命名";
+            if (value === "") btn.title = "没有归入任何任务列表的任务";
 
             const name = document.createElement("span");
             name.className = "folder-name";
@@ -1054,10 +1056,17 @@
         }
 
         makeRow("all", "全部任务", null);
+        makeRow("", "未分类", null);
+
+        // 「全部任务」和「未分类」是系统内置视图，和下面的自定义列表分开
+        const sep = document.createElement("div");
+        sep.className = "folder-sep";
+        sep.setAttribute("aria-hidden", "true");
+        folderChips.appendChild(sep);
+
         for (const folder of folders) {
             makeRow(folder.id, folder.name, folder);
         }
-        makeRow("", "未分类", null);
 
         const add = document.createElement("button");
         add.type = "button";
@@ -1462,13 +1471,21 @@
     // 手机上把优先级/日期/重复收进"选项"，让底部添加区保持一行
     function syncAddPanelHeight() {
         const rect = addPanel.getBoundingClientRect();
-        // 只有添加区真正吸在视口底部时才需要给提示条让位；
-        // 内容很短、添加区还在文档流里时，让提示条正常贴底即可
-        const pinned = rect.height > 0 && rect.bottom >= window.innerHeight - 1;
-        document.documentElement.style.setProperty(
-            "--add-panel-h",
-            (pinned ? Math.round(rect.height) : 0) + "px"
-        );
+        const desktop = window.matchMedia("(min-width: 821px)").matches;
+        let offset = 0;
+
+        if (rect.height > 0) {
+            if (desktop) {
+                // 桌面一屏布局：提示条停在导入导出区上方，不挡输入框和按钮
+                const boundary = todoFooter.getBoundingClientRect().top;
+                offset = Math.max(0, Math.round(window.innerHeight - boundary));
+            } else if (rect.bottom >= window.innerHeight - 1) {
+                // 手机：只有添加区吸在视口底部时才让位
+                offset = Math.round(rect.height);
+            }
+        }
+
+        document.documentElement.style.setProperty("--add-panel-h", offset + "px");
     }
 
     function setAddOptionsOpen(open) {

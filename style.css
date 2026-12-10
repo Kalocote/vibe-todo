@@ -471,6 +471,11 @@ body.dark .search-clear:hover { background: rgba(255, 255, 255, 0.2); }
 
 /* 文件夹列表 */
 .folder-chips { min-width: 0; }
+.folder-sep {
+    height: 1px;
+    margin: 8px 12px;
+    background: var(--line);
+}
 .folder-row {
     position: relative;
     display: flex;
@@ -950,10 +955,85 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     }
 }
 
-/* 桌面：主区纵向排列，添加区被推到卡片下方 */
+/* 桌面：整页固定一屏，列表和筛选各自内部滚动，输入框始终可见 */
 @media (min-width: 821px) {
-    .todo-main { display: flex; flex-direction: column; }
-    .add-panel { margin-top: auto; }
+    body.todo-page {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+    body.todo-page .topbar { flex: none; }
+
+    body.todo-page .page-body {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        padding-top: 24px;
+        padding-bottom: 22px;
+    }
+    body.todo-page .todo-head {
+        flex: none;
+        padding: 18px 0;
+    }
+    body.todo-page .todo-head h1 { font-size: clamp(30px, 4vw, 40px); }
+
+    body.todo-page .app-layout {
+        flex: 1;
+        min-height: 0;
+    }
+    body.todo-page .sidebar,
+    body.todo-page .todo-main {
+        height: 100%;
+        min-height: 0;
+    }
+
+    /* 左栏：筛选区自己滚动，用户/设置入口固定在最下面 */
+    body.todo-page .sidebar-inner {
+        position: static;
+        flex: 1;
+        min-height: 0;
+        max-height: none;
+        overflow-y: auto;
+    }
+    body.todo-page .sidebar-foot { flex: none; }
+
+    /* 右栏：列表自己滚动，标题/工具栏/添加区/底部操作都不动 */
+    body.todo-page .todo-main {
+        display: flex;
+        flex-direction: column;
+    }
+    body.todo-page .list-head,
+    body.todo-page .toolbar { flex: none; }
+    body.todo-page .task-list {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+    }
+    /* 导入导出等在输入框上方，输入框贴在卡片最下面 */
+    body.todo-page .todo-footer {
+        flex: none;
+        order: 3;
+        margin-top: 14px;
+        padding-top: 14px;
+    }
+    body.todo-page .add-panel {
+        position: static;
+        flex: none;
+        order: 4;
+        margin: 0 -36px;
+        padding: 16px 36px 0;
+    }
+}
+
+/* 矮屏笔记本：压缩页头，给任务列表多留一点高度 */
+@media (min-width: 821px) and (max-height: 780px) {
+    body.todo-page .page-body { padding-top: 14px; padding-bottom: 14px; }
+    body.todo-page .todo-head { padding: 8px 0 12px; }
+    body.todo-page .todo-head p { display: none; }
 }
 
 /* 桌面鼠标：任务操作按钮默认隐藏，悬停或键盘聚焦时出现 */
