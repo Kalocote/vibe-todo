@@ -966,7 +966,7 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
 /* 桌面：整页固定一屏，列表和筛选各自内部滚动，输入框始终可见 */
 @media (min-width: 821px) {
     body.todo-page {
-        --todo-max: 1120px;
+        --todo-max: 1240px;
         height: 100vh;
         height: 100dvh;
         overflow: hidden;
@@ -997,7 +997,7 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     body.todo-page .app-layout {
         flex: 1;
         min-height: 0;
-        grid-template-columns: clamp(240px, 22vw, 260px) minmax(0, 1fr);
+        grid-template-columns: clamp(240px, 22vw, 280px) minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr);
     }
     body.todo-page .sidebar,
