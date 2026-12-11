@@ -872,6 +872,14 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
         max-height: none;
         overflow: visible;
     }
+    /* 窄屏/手机：列表超过一屏时，用户/设置入口也固定在底部可见 */
+    .sidebar-foot {
+        position: sticky;
+        bottom: 0;
+        z-index: 4;
+        padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+        background: var(--surface);
+    }
     .filters-vertical { flex-direction: row; }
     .filters-vertical .filter { width: auto; }
     .drag-handle { display: none; }
@@ -983,11 +991,13 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     body.todo-page .app-layout {
         flex: 1;
         min-height: 0;
+        grid-template-rows: minmax(0, 1fr);
     }
     body.todo-page .sidebar,
     body.todo-page .todo-main {
-        height: 100%;
+        height: auto;
         min-height: 0;
+        align-self: stretch;
     }
 
     /* 左栏：筛选区自己滚动，用户/设置入口固定在最下面 */
@@ -998,7 +1008,13 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
         max-height: none;
         overflow-y: auto;
     }
-    body.todo-page .sidebar-foot { flex: none; }
+    body.todo-page .sidebar-foot {
+        position: sticky;
+        bottom: 0;
+        z-index: 4;
+        flex: none;
+        background: var(--surface);
+    }
 
     /* 右栏：列表自己滚动，标题/工具栏/添加区/底部操作都不动 */
     body.todo-page .todo-main {
