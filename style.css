@@ -966,12 +966,18 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
 /* 桌面：整页固定一屏，列表和筛选各自内部滚动，输入框始终可见 */
 @media (min-width: 821px) {
     body.todo-page {
+        --todo-max: 1120px;
         height: 100vh;
         height: 100dvh;
         overflow: hidden;
         display: flex;
         flex-direction: column;
     }
+    /* 两栏版式比文字页更宽；导航和内容用同一个最大宽度，边缘才对得齐 */
+    body.todo-page .wrap,
+    body.todo-page .topbar-inner { max-width: clamp(980px, 90vw, var(--todo-max)); }
+    /* flex 列布局里 margin:auto 会让容器按内容收缩，宽度会随任务长短变化，这里强制撑满 */
+    body.todo-page .page-body { width: 100%; }
     body.todo-page .topbar { flex: none; }
 
     body.todo-page .page-body {
@@ -991,6 +997,7 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     body.todo-page .app-layout {
         flex: 1;
         min-height: 0;
+        grid-template-columns: clamp(240px, 22vw, 260px) minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr);
     }
     body.todo-page .sidebar,
