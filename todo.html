@@ -133,9 +133,6 @@
             <div class="todo-footer">
                 <p class="hint" id="hint"></p>
                 <div class="actions">
-                    <button id="importBtn" class="btn-secondary btn-small">导入</button>
-                    <input id="importFile" type="file" accept=".json,application/json" hidden>
-                    <button id="exportBtn" class="btn-secondary btn-small">导出</button>
                     <button id="clearDone" class="btn-secondary btn-small">清除已完成</button>
                 </div>
             </div>
@@ -161,7 +158,19 @@
                 </span>
                 <input type="checkbox" id="settingDark">
             </label>
+            <div class="setting-divider"></div>
+            <div class="setting-row setting-row-data">
+                <span class="setting-copy">
+                    <span class="setting-name">数据</span>
+                    <span class="setting-desc">导入会替换当前任务</span>
+                </span>
+                <div class="setting-actions">
+                    <button id="importBtn" type="button" class="btn-secondary btn-small">导入</button>
+                    <button id="exportBtn" type="button" class="btn-secondary btn-small">导出</button>
+                </div>
+            </div>
         </div>
+        <input id="importFile" type="file" accept=".json,application/json" hidden>
         <p class="modal-error" id="modalError" hidden></p>
         <div class="modal-actions">
             <button id="modalCancel" type="button" class="btn-secondary btn-small">取消</button>
@@ -1416,7 +1425,7 @@
         ).length;
 
         let text = tasks.length === 0
-            ? "支持截止日期、重复、任务列表、搜索和导入导出"
+            ? "支持截止日期、重复、任务列表和搜索"
             : `共 ${tasks.length} 项 · 未完成 ${remaining} · 已完成 ${done}`;
         if (overdue > 0) text += ` · 逾期 ${overdue}`;
         if (activeFolder) text += ` · 任务列表「${activeFolder.name}」`;
