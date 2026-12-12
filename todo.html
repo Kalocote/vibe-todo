@@ -594,6 +594,23 @@
         }
     }
 
+    // 手机上每行只留一个「⋯」；一次只开一个菜单
+    function closeTaskMenus(except) {
+        for (const row of list.querySelectorAll("li.menu-open")) {
+            if (row === except) continue;
+            row.classList.remove("menu-open");
+            const btn = row.querySelector(".task-more");
+            if (btn) btn.setAttribute("aria-expanded", "false");
+        }
+    }
+
+    document.addEventListener("click", function (event) {
+        if (!event.target.closest("#taskList li.menu-open")) closeTaskMenus(null);
+    });
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") closeTaskMenus(null);
+    });
+
     // 第一次拖动时，把"当前看到的顺序"固定成手动顺序，被过滤掉的排在后面
     function freezeManualOrder() {
         const visible = visibleTasks("auto");
@@ -1310,7 +1327,67 @@
             deleteTask(task);
         });
 
-        li.append(handle, checkWrap, main, edit, del);
+        // 手机端收进「⋯」：排序、编辑、删除都在这里
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "task-action task-more";
+        more.textContent = "⋯";
+        more.title = "更多操作";
+        more.setAttribute("aria-label", `更多操作：${task.text}`);
+        more.setAttribute("aria-haspopup", "true");
+        more.setAttribute("aria-expanded", "false");
+
+        const menu = document.createElement("div");
+        menu.className = "task-menu";
+        menu.setAttribute("role", "menu");
+
+        const menuUp = document.createElement("button");
+        menuUp.type = "button";
+        menuUp.className = "task-menu-item";
+        menuUp.setAttribute("role", "menuitem");
+        menuUp.textContent = "上移";
+        menuUp.addEventListener("click", function () {
+            moveTaskByKeyboard(task.id, -1);
+        });
+
+        const menuDown = document.createElement("button");
+        menuDown.type = "button";
+        menuDown.className = "task-menu-item";
+        menuDown.setAttribute("role", "menuitem");
+        menuDown.textContent = "下移";
+        menuDown.addEventListener("click", function () {
+            moveTaskByKeyboard(task.id, 1);
+        });
+
+        const menuEdit = document.createElement("button");
+        menuEdit.type = "button";
+        menuEdit.className = "task-menu-item";
+        menuEdit.setAttribute("role", "menuitem");
+        menuEdit.textContent = "编辑";
+        menuEdit.addEventListener("click", function () {
+            startEdit(task);
+        });
+
+        const menuDelete = document.createElement("button");
+        menuDelete.type = "button";
+        menuDelete.className = "task-menu-item delete";
+        menuDelete.setAttribute("role", "menuitem");
+        menuDelete.textContent = "删除";
+        menuDelete.addEventListener("click", function () {
+            deleteTask(task);
+        });
+
+        menu.append(menuUp, menuDown, menuEdit, menuDelete);
+
+        more.addEventListener("click", function (event) {
+            event.stopPropagation();
+            const willOpen = !li.classList.contains("menu-open");
+            closeTaskMenus(li);
+            li.classList.toggle("menu-open", willOpen);
+            more.setAttribute("aria-expanded", String(willOpen));
+        });
+
+        li.append(handle, checkWrap, main, edit, del, more, menu);
         list.appendChild(li);
     }
 

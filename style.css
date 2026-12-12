@@ -683,6 +683,26 @@ body.dark .folder-tag { background: rgba(255, 255, 255, 0.1); }
 body.dark .task-action:hover { background: rgba(255, 255, 255, 0.08); }
 .task-action.delete:hover { color: var(--red); }
 
+/* 手机端「更多」菜单：桌面隐藏，靠 @media 打开 */
+.task-more,
+.task-menu { display: none; }
+.task-menu-item {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+}
+.task-menu-item:hover { background: rgba(0, 0, 0, 0.06); }
+.task-menu-item.delete { color: var(--red); }
+body.dark .task-menu-item:hover { background: rgba(255, 255, 255, 0.1); }
+
 .task-list li.editing { display: block; }
 .edit-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .edit-form .edit-text { flex: 1; min-width: 160px; }
@@ -903,6 +923,31 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     .folder-edit { display: inline-flex; width: 32px; height: 32px; }
     input[type="checkbox"] { width: 22px; height: 22px; }
 
+    /* 手机任务行：编辑/删除收进「⋯」，把宽度留给正文 */
+    .task-list li { position: relative; gap: 10px; }
+    .task-list .task-action:not(.task-more) { display: none; }
+    .task-more {
+        display: inline-flex;
+        font-size: 20px;
+        letter-spacing: 0.08em;
+        line-height: 1;
+        padding: 0 0 5px;
+    }
+    .task-list li.menu-open .task-menu {
+        position: absolute;
+        right: 8px;
+        top: calc(100% - 4px);
+        z-index: 8;
+        display: flex;
+        flex-direction: column;
+        min-width: 136px;
+        padding: 6px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+    }
+
     /* 手机上添加区默认只占一行，"选项"点开才显示优先级/日期/重复 */
     .add-row { flex-wrap: wrap; }
     .add-row #taskInput { flex: 1 1 0; min-width: 0; order: 1; }
@@ -1077,6 +1122,34 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     body.todo-page .page-body { padding-top: 14px; padding-bottom: 14px; }
     body.todo-page .todo-head { padding: 8px 0 12px; }
     body.todo-page .todo-head p { display: none; }
+}
+
+/* 极矮窗口：放弃"一屏固定"，允许整页滚动，避免内容被裁掉 */
+@media (min-width: 821px) and (max-height: 520px) {
+    body.todo-page {
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow: visible;
+    }
+    body.todo-page .page-body { flex: none; }
+    body.todo-page .app-layout {
+        flex: none;
+        grid-template-rows: auto;
+    }
+    body.todo-page .sidebar,
+    body.todo-page .todo-main { height: auto; }
+    body.todo-page .sidebar-inner {
+        position: static;
+        max-height: none;
+        overflow: visible;
+    }
+    body.todo-page .todo-main { grid-template-rows: auto auto auto auto; }
+    body.todo-page .task-list {
+        max-height: none;
+        overflow: visible;
+    }
+    body.todo-page .add-panel { position: static; }
 }
 
 /* 桌面鼠标：任务操作按钮默认隐藏，悬停或键盘聚焦时出现 */
