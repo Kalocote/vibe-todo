@@ -106,6 +106,11 @@
 
             <ul class="task-list" id="taskList"></ul>
 
+            <div class="todo-footer">
+                <p class="hint" id="hint"></p>
+                <button id="clearDone" class="btn-secondary btn-small" type="button">清除已完成</button>
+            </div>
+
             <div class="add-panel">
                 <div class="input-row add-row">
                     <input id="taskInput" placeholder="添加任务" aria-label="任务内容"
@@ -127,13 +132,6 @@
                             <option value="monthly">每月</option>
                         </select>
                     </div>
-                </div>
-            </div>
-
-            <div class="todo-footer">
-                <p class="hint" id="hint"></p>
-                <div class="actions">
-                    <button id="clearDone" class="btn-secondary btn-small">清除已完成</button>
                 </div>
             </div>
         </main>
@@ -186,7 +184,6 @@
     const prioritySelect = document.querySelector("#prioritySelect");
     const repeatSelect = document.querySelector("#repeatSelect");
     const addPanel = document.querySelector(".add-panel");
-    const todoFooter = document.querySelector(".todo-footer");
     const addOptions = document.querySelector("#addOptions");
     const addOptionsBtn = document.querySelector("#addOptionsBtn");
     const searchInput = document.querySelector("#searchInput");
@@ -1426,12 +1423,8 @@
 
         let text = tasks.length === 0
             ? "支持截止日期、重复、任务列表和搜索"
-            : `共 ${tasks.length} 项 · 未完成 ${remaining} · 已完成 ${done}`;
+            : `未完成 ${remaining} · 已完成 ${done}`;
         if (overdue > 0) text += ` · 逾期 ${overdue}`;
-        if (activeFolder) text += ` · 任务列表「${activeFolder.name}」`;
-
-        const query = searchInput.value.trim();
-        if (query !== "") text += ` · 搜索「${shorten(query)}」`;
         hint.textContent = text;
     }
 
@@ -1485,12 +1478,11 @@
 
         if (rect.height > 0) {
             if (desktop) {
-                // 桌面一屏布局：提示条停在导入导出区上方，不挡输入框和按钮
-                const boundary = todoFooter.getBoundingClientRect().top;
-                offset = Math.max(0, Math.round(window.innerHeight - boundary));
-            } else if (rect.bottom >= window.innerHeight - 1) {
-                // 手机：只有添加区吸在视口底部时才让位
-                offset = Math.round(rect.height);
+                // 桌面一屏布局：提示条停在添加区上方，不挡输入框
+                offset = Math.max(0, Math.round(window.innerHeight - rect.top));
+            } else if (rect.top < window.innerHeight) {
+                // 手机：添加区在视口里时，提示条始终停在它上方
+                offset = Math.max(0, Math.round(window.innerHeight - rect.top));
             }
         }
 

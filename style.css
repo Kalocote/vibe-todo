@@ -731,10 +731,18 @@ input[type="checkbox"] {
     align-items: center;
     gap: 12px;
     margin-top: 14px;
-    padding-top: 0;
 }
-.todo-footer .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
-.hint { color: var(--text-3); font-size: 13px; margin: 0; }
+.hint {
+    flex: 0 1 auto;
+    min-width: 0;
+    color: var(--text-3);
+    font-size: 13px;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.todo-footer button { flex: none; }
 
 /* 删除后的撤销提示 */
 .toast {
@@ -860,7 +868,6 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     .input-row { flex-wrap: wrap; }
     .input-row input { flex-basis: 100%; }
     .add-row input[type="date"] { flex-basis: auto; }
-    .todo-footer { flex-direction: column; align-items: flex-start; }
     .task-action { min-width: 44px; min-height: 44px; padding: 8px 6px; }
 
     .app-layout { grid-template-columns: 1fr; }
@@ -1025,31 +1032,34 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
         background: var(--surface);
     }
 
-    /* 右栏：列表自己滚动，标题/工具栏/添加区/底部操作都不动 */
+    /* 右栏：列表自己滚动，标题/工具栏/添加区都不动 */
     body.todo-page .todo-main {
-        display: flex;
-        flex-direction: column;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        column-gap: 16px;
     }
-    body.todo-page .list-head,
-    body.todo-page .toolbar { flex: none; }
+    /* 统计和清除已完成挪到标题行右侧，不再在底部单独占一行 */
+    body.todo-page .list-head { grid-column: 1; grid-row: 1; }
+    body.todo-page .todo-footer {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: start;
+        justify-content: flex-end;
+        margin: 0;
+    }
+    body.todo-page .toolbar { grid-column: 1 / -1; grid-row: 2; }
     body.todo-page .task-list {
-        flex: 1;
+        grid-column: 1 / -1;
+        grid-row: 3;
         min-height: 0;
         overflow-y: auto;
         scrollbar-gutter: stable;
     }
-    /* 次要操作贴在输入框上方，不跟主操作挤在一起 */
-    body.todo-page .todo-footer {
-        flex: none;
-        order: 3;
-        margin-top: 10px;
-        padding-top: 0;
-        border-top: none;
-    }
     body.todo-page .add-panel {
+        grid-column: 1 / -1;
+        grid-row: 4;
         position: static;
-        flex: none;
-        order: 4;
         margin: 18px -36px 0;
         padding: 16px 36px 0;
     }
