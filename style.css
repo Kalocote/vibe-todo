@@ -28,6 +28,9 @@
 
     /* 底部添加区高度，由 JS 实时更新，避免提示条盖住它 */
     --add-panel-h: 0px;
+
+    /* 让日期图标、滚动条、下拉箭头等原生控件跟随主题 */
+    color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -46,6 +49,7 @@ body {
 
 /* 深色模式：只改变量，所有组件自动跟着变 */
 body.dark {
+    color-scheme: dark;
     --bg: #000000;
     --surface: #1c1c1e;
     --text: #f5f5f7;
@@ -461,6 +465,9 @@ body.dark .search-clear:hover { background: rgba(255, 255, 255, 0.2); }
 .filters { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
 .filter.active { background: var(--blue); color: #fff; }
 .filter.active:hover { background: var(--blue-hover); }
+/* 深色下 .btn-secondary 会覆盖上面的背景，这里显式补回选中态 */
+body.dark .filter.active { background: var(--blue); color: #fff; }
+body.dark .filter.active:hover { background: var(--blue-hover); }
 .filter-count {
     margin-left: 6px;
     font-size: 12px;
@@ -643,7 +650,7 @@ body.dark .task-list li.empty:hover { background: none; }
 
 .due-chip { font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .due-chip.overdue { color: var(--red); font-weight: 600; }
-.due-chip.today { color: #c47b00; font-weight: 600; }
+.due-chip.today { color: #a35f00; font-weight: 600; }
 body.dark .due-chip.today { color: #ffb340; }
 
 .repeat-chip { font-size: 12px; color: var(--blue); white-space: nowrap; }
