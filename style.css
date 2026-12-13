@@ -48,7 +48,7 @@ body {
 }
 
 /* 深色模式：只改变量，所有组件自动跟着变 */
-body.dark {
+html.dark {
     color-scheme: dark;
     --bg: #000000;
     --surface: #1c1c1e;
@@ -70,7 +70,7 @@ body.dark {
     -webkit-backdrop-filter: saturate(180%) blur(20px);
     border-bottom: 1px solid var(--line);
 }
-body.dark .topbar { background: rgba(0, 0, 0, 0.72); }
+html.dark .topbar { background: rgba(0, 0, 0, 0.72); }
 
 .topbar-inner {
     max-width: 980px;
@@ -175,8 +175,8 @@ body.dark .topbar { background: rgba(0, 0, 0, 0.72); }
 }
 .profile-entry:hover,
 .settings-entry:hover { background: rgba(0, 0, 0, 0.05); color: var(--text); }
-body.dark .profile-entry:hover,
-body.dark .settings-entry:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+html.dark .profile-entry:hover,
+html.dark .settings-entry:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
 .avatar {
     flex: none;
     width: 34px;
@@ -219,7 +219,7 @@ body.dark .settings-entry:hover { background: rgba(255, 255, 255, 0.08); color: 
     /* 一层极淡描边感 + 一层柔和大阴影，比单层厚阴影更精致 */
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 40px rgba(0, 0, 0, 0.05);
 }
-body.dark .card {
+html.dark .card {
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07),
                 0 1px 2px rgba(0, 0, 0, 0.5),
                 0 12px 40px rgba(0, 0, 0, 0.35);
@@ -251,9 +251,9 @@ a:focus-visible,
     outline: 2px solid var(--blue);
     outline-offset: 2px;
 }
-body.dark button:focus-visible,
-body.dark a:focus-visible,
-body.dark [tabindex]:focus-visible {
+html.dark button:focus-visible,
+html.dark a:focus-visible,
+html.dark [tabindex]:focus-visible {
     outline-color: #0a84ff;
 }
 
@@ -262,8 +262,8 @@ body.dark [tabindex]:focus-visible {
     color: var(--text);
 }
 .btn-secondary:hover { background: rgba(0, 0, 0, 0.09); }
-body.dark .btn-secondary { background: rgba(255, 255, 255, 0.1); color: var(--text); }
-body.dark .btn-secondary:hover { background: rgba(255, 255, 255, 0.16); }
+html.dark .btn-secondary { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+html.dark .btn-secondary:hover { background: rgba(255, 255, 255, 0.16); }
 
 .btn-small { padding: 8px 15px; font-size: 13px; }
 
@@ -283,7 +283,7 @@ input:focus, select:focus {
     border-color: var(--blue);
     box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.18);  /* iOS 蓝色聚焦圈 */
 }
-body.dark input:focus, body.dark select:focus {
+html.dark input:focus, html.dark select:focus {
     box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25);
 }
 
@@ -384,7 +384,6 @@ body.dark input:focus, body.dark select:focus {
 
 .toolbar { display: flex; gap: 10px; margin-top: 14px; align-items: center; }
 .todo-main .toolbar { margin-top: 0; }
-.toolbar select { cursor: pointer; margin-left: auto; }
 
 /* 主区标题：让用户不靠左栏也知道当前在哪个列表 */
 .list-head {
@@ -422,15 +421,16 @@ body.dark input:focus, body.dark select:focus {
 .icon-btn:hover { background: rgba(0, 0, 0, 0.09); color: var(--text); }
 .icon-btn.active { background: var(--blue); color: #fff; }
 .icon-btn.active:hover { background: var(--blue-hover); }
-body.dark .icon-btn { background: rgba(255, 255, 255, 0.1); color: var(--text-2); }
-body.dark .icon-btn:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
-body.dark .icon-btn.active { background: var(--blue); color: #fff; }
+html.dark .icon-btn { background: rgba(255, 255, 255, 0.1); color: var(--text-2); }
+html.dark .icon-btn:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+html.dark .icon-btn.active { background: var(--blue); color: #fff; }
 
 .search-field {
     flex: 1 1 auto;
     min-width: 0;
     max-width: 0;
     opacity: 0;
+    visibility: hidden;
     padding-left: 0;
     padding-right: 0;
     border-width: 0;
@@ -441,6 +441,7 @@ body.dark .icon-btn.active { background: var(--blue); color: #fff; }
 .search-wrap.open .search-field {
     max-width: 100%;
     opacity: 1;
+    visibility: visible;
     padding-left: 14px;
     padding-right: 14px;
     border-width: 1px;
@@ -459,15 +460,15 @@ body.dark .icon-btn.active { background: var(--blue); color: #fff; }
     line-height: 1;
 }
 .search-clear:hover { background: rgba(0, 0, 0, 0.12); color: var(--text); }
-body.dark .search-clear { background: rgba(255, 255, 255, 0.12); }
-body.dark .search-clear:hover { background: rgba(255, 255, 255, 0.2); }
+html.dark .search-clear { background: rgba(255, 255, 255, 0.12); }
+html.dark .search-clear:hover { background: rgba(255, 255, 255, 0.2); }
 
 .filters { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
 .filter.active { background: var(--blue); color: #fff; }
 .filter.active:hover { background: var(--blue-hover); }
 /* 深色下 .btn-secondary 会覆盖上面的背景，这里显式补回选中态 */
-body.dark .filter.active { background: var(--blue); color: #fff; }
-body.dark .filter.active:hover { background: var(--blue-hover); }
+html.dark .filter.active { background: var(--blue); color: #fff; }
+html.dark .filter.active:hover { background: var(--blue-hover); }
 .filter-count {
     margin-left: 6px;
     font-size: 12px;
@@ -503,12 +504,12 @@ body.dark .filter.active:hover { background: var(--blue-hover); }
     text-align: left;
 }
 .folder-item:hover { background: rgba(0, 0, 0, 0.06); color: var(--text); }
-body.dark .folder-item { color: var(--text-2); }
-body.dark .folder-item:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+html.dark .folder-item { color: var(--text-2); }
+html.dark .folder-item:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
 .folder-row.active .folder-item { background: rgba(0, 0, 0, 0.09); color: var(--text); font-weight: 600; }
 .folder-row.active .folder-item:hover { background: rgba(0, 0, 0, 0.12); }
-body.dark .folder-row.active .folder-item { background: rgba(255, 255, 255, 0.14); color: var(--text); }
-body.dark .folder-row.active .folder-item:hover { background: rgba(255, 255, 255, 0.18); }
+html.dark .folder-row.active .folder-item { background: rgba(255, 255, 255, 0.14); color: var(--text); }
+html.dark .folder-row.active .folder-item:hover { background: rgba(255, 255, 255, 0.18); }
 .folder-name {
     flex: 1;
     min-width: 0;
@@ -552,14 +553,14 @@ body.dark .folder-row.active .folder-item:hover { background: rgba(255, 255, 255
     line-height: 1;
 }
 .folder-edit:hover { background: rgba(0, 0, 0, 0.08); color: var(--text); }
-body.dark .folder-edit:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+html.dark .folder-edit:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
 .folder-row.active .folder-edit,
 .folder-row.active .folder-delete { color: var(--text-2); }
 .folder-row.active .folder-edit:hover {
     background: rgba(0, 0, 0, 0.08);
     color: var(--text);
 }
-body.dark .folder-row.active .folder-edit:hover {
+html.dark .folder-row.active .folder-edit:hover {
     background: rgba(255, 255, 255, 0.16);
     color: #fff;
 }
@@ -578,8 +579,8 @@ body.dark .folder-row.active .folder-edit:hover {
     color: var(--text-3);
 }
 .folder-new:hover { background: rgba(0, 0, 0, 0.05); color: var(--text-2); }
-body.dark .folder-new { border-color: rgba(255, 255, 255, 0.2); }
-body.dark .folder-new:hover { background: rgba(255, 255, 255, 0.08); }
+html.dark .folder-new { border-color: rgba(255, 255, 255, 0.2); }
+html.dark .folder-new:hover { background: rgba(255, 255, 255, 0.08); }
 .folder-row.drop-target { background: var(--blue); }
 .folder-row.drop-target .folder-item,
 .folder-row.drop-target .folder-item:hover { background: var(--blue); color: #fff; }
@@ -626,15 +627,14 @@ body.dark .folder-new:hover { background: rgba(255, 255, 255, 0.08); }
 .task-list li:first-child { border-top: none; }
 .task-list li:hover { background: rgba(0, 0, 0, 0.035); }
 .task-list li.empty:hover { background: none; }
-body.dark .task-list li:hover { background: rgba(255, 255, 255, 0.05); }
-body.dark .task-list li.empty:hover { background: none; }
+html.dark .task-list li:hover { background: rgba(255, 255, 255, 0.05); }
+html.dark .task-list li.empty:hover { background: none; }
 .task-list .text { flex: 1; min-width: 0; font-size: 15px; transition: opacity 0.2s var(--ease); }
 .task-list li.done .text { text-decoration: line-through; opacity: 0.62; }
 
-/* 已完成分组：用伪元素做小标题，不增加列表项，排序逻辑不受影响 */
+/* 已完成分组：真实文本节点，不增加列表项，排序逻辑不受影响 */
 .task-list li.done-start { position: relative; margin-top: 34px; }
-.task-list li.done-start::before {
-    content: "已完成";
+.task-list .done-label {
     position: absolute;
     top: -26px;
     left: 10px;
@@ -642,6 +642,7 @@ body.dark .task-list li.empty:hover { background: none; }
     font-weight: 600;
     letter-spacing: 0.02em;
     color: var(--text-3);
+    pointer-events: none;
 }
 
 .task-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
@@ -651,10 +652,10 @@ body.dark .task-list li.empty:hover { background: none; }
 .due-chip { font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .due-chip.overdue { color: var(--red); font-weight: 600; }
 .due-chip.today { color: #a35f00; font-weight: 600; }
-body.dark .due-chip.today { color: #ffb340; }
+html.dark .due-chip.today { color: #ffb340; }
 
 .repeat-chip { font-size: 12px; color: var(--blue); white-space: nowrap; }
-body.dark .repeat-chip { color: #0a84ff; }
+html.dark .repeat-chip { color: #0a84ff; }
 
 .folder-tag {
     font-size: 12px;
@@ -664,7 +665,7 @@ body.dark .repeat-chip { color: #0a84ff; }
     border-radius: 999px;
     white-space: nowrap;
 }
-body.dark .folder-tag { background: rgba(255, 255, 255, 0.1); }
+html.dark .folder-tag { background: rgba(255, 255, 255, 0.1); }
 
 .task-action {
     flex: none;
@@ -680,7 +681,7 @@ body.dark .folder-tag { background: rgba(255, 255, 255, 0.1); }
     border-radius: 8px;
 }
 .task-action:hover { background: rgba(0, 0, 0, 0.05); color: var(--text); }
-body.dark .task-action:hover { background: rgba(255, 255, 255, 0.08); }
+html.dark .task-action:hover { background: rgba(255, 255, 255, 0.08); }
 .task-action.delete:hover { color: var(--red); }
 
 /* 手机端「更多」菜单：桌面隐藏，靠 @media 打开 */
@@ -701,7 +702,7 @@ body.dark .task-action:hover { background: rgba(255, 255, 255, 0.08); }
 }
 .task-menu-item:hover { background: rgba(0, 0, 0, 0.06); }
 .task-menu-item.delete { color: var(--red); }
-body.dark .task-menu-item:hover { background: rgba(255, 255, 255, 0.1); }
+html.dark .task-menu-item:hover { background: rgba(255, 255, 255, 0.1); }
 
 .task-list li.editing { display: block; }
 .edit-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -727,9 +728,9 @@ body.dark .task-menu-item:hover { background: rgba(255, 255, 255, 0.1); }
 .priority.high   { background: rgba(255, 59, 48, 0.12);  color: #d70015; }
 .priority.medium { background: rgba(255, 149, 0, 0.14);  color: #8a5300; }
 .priority.low    { background: rgba(52, 199, 89, 0.14);  color: #1f7a34; }
-body.dark .priority.high { color: #ff8a80; }
-body.dark .priority.medium { color: #ffb340; }
-body.dark .priority.low { color: #30d158; }
+html.dark .priority.high { color: #ff8a80; }
+html.dark .priority.medium { color: #ffb340; }
+html.dark .priority.low { color: #30d158; }
 
 input[type="checkbox"] {
     width: 19px; height: 19px;
@@ -789,10 +790,10 @@ input[type="checkbox"] {
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    z-index: 50;
+    z-index: 70;
 }
 .toast[hidden] { display: none; }
-body.dark .toast { background: rgba(58, 58, 60, 0.95); }
+html.dark .toast { background: rgba(58, 58, 60, 0.95); }
 .toast button { background: none; color: #0a84ff; padding: 0; font-size: 14px; }
 .toast button:hover { background: none; opacity: 0.8; }
 
@@ -840,7 +841,7 @@ body.dark .toast { background: rgba(58, 58, 60, 0.95); }
     background: rgba(0, 0, 0, 0.04);
     cursor: pointer;
 }
-body.dark .setting-row { background: rgba(255, 255, 255, 0.07); }
+html.dark .setting-row { background: rgba(255, 255, 255, 0.07); }
 .setting-copy { display: flex; flex-direction: column; gap: 2px; }
 .setting-name { font-size: 15px; font-weight: 500; }
 .setting-desc { font-size: 12px; color: var(--text-3); }
@@ -870,7 +871,7 @@ body.dark .setting-row { background: rgba(255, 255, 255, 0.07); }
     font-size: 13px;
     font-weight: 500;
 }
-body.dark .tag { background: rgba(10, 132, 255, 0.16); }
+html.dark .tag { background: rgba(10, 132, 255, 0.16); }
 
 .data-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
 .data-table th, .data-table td {
@@ -949,7 +950,6 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     }
 
     /* 手机上添加区默认只占一行，"选项"点开才显示优先级/日期/重复 */
-    .add-row { flex-wrap: wrap; }
     .add-row #taskInput { flex: 1 1 0; min-width: 0; order: 1; }
     .add-row #addOptionsBtn { order: 2; }
     .add-options { order: 3; }
@@ -967,9 +967,9 @@ body.dark .tag { background: rgba(10, 132, 255, 0.16); }
     }
     .add-options-btn:hover { background: rgba(0, 0, 0, 0.09); color: var(--text); }
     .add-options-btn[aria-expanded="true"] { background: var(--blue); color: #fff; }
-    body.dark .add-options-btn { background: rgba(255, 255, 255, 0.1); color: var(--text-2); }
-    body.dark .add-options-btn:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
-    body.dark .add-options-btn[aria-expanded="true"] { background: var(--blue); color: #fff; }
+    html.dark .add-options-btn { background: rgba(255, 255, 255, 0.1); color: var(--text-2); }
+    html.dark .add-options-btn:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+    html.dark .add-options-btn[aria-expanded="true"] { background: var(--blue); color: #fff; }
     .add-options {
         display: none;
         width: 100%;
