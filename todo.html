@@ -6,7 +6,7 @@
 <title>待办清单</title>
 <script src="storage.js"></script>
 <script src="theme.js"></script>
-<script src="todo-logic.js"></script>
+<script src="todo/logic.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="todo-page">
@@ -258,7 +258,7 @@
     }
 
     // 把读到的任意数据整理成标准任务；不合法就返回 null
-    // 具体规则在 todo-logic.js 里，方便单独做单元测试
+    // 具体规则在 todo/logic.js 里，方便单独做单元测试
     function normalizeTask(raw) {
         return window.TodoLogic.normalizeTask(raw, {
             newId: newId,

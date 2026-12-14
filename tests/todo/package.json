@@ -1,0 +1,13 @@
+{
+    "name": "vibe-todo-tests",
+    "private": true,
+    "description": "待办清单浏览器回归测试",
+    "scripts": {
+        "test": "node run-all.js",
+        "test:one": "node",
+        "shot": "node phase3-shot.js"
+    },
+    "dependencies": {
+        "puppeteer-core": "24.43.1"
+    }
+}
