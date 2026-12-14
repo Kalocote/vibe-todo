@@ -24,6 +24,7 @@ const suites = [
     "phase7.js",
     "phase9.js",
     "phase10.js",
+    "phase11.js",
 ];
 
 // 1. todo 专属逻辑有固定位置
@@ -60,7 +61,7 @@ check("package-lock.json 已入库", fs.existsSync(path.join(__dirname, "package
 
 // 3. 所有回归套件都在仓库里
 const missing = suites.filter(name => !fs.existsSync(path.join(__dirname, name)));
-check("16 个回归套件都在 tests/todo", missing.length === 0, missing.join(","));
+check("17 个回归套件都在 tests/todo", missing.length === 0, missing.join(","));
 
 const runner = fs.readFileSync(path.join(__dirname, "run-all.js"), "utf8");
 const missingFromRunner = suites.filter(name => !runner.includes(`"${name}"`));

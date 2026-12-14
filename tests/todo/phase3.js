@@ -31,6 +31,7 @@ const LONG_TEXT = "这是一条比较长的任务内容用来测试正文宽度"
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     headless: true,
+    args: process.env.PUPPETEER_ARGS ? process.env.PUPPETEER_ARGS.split(/\s+/).filter(Boolean) : [],
   });
   const page = await browser.newPage();
   const pageErrors = [];

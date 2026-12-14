@@ -27,6 +27,7 @@ const server = http.createServer((req, res) => {
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     headless: true,
+    args: process.env.PUPPETEER_ARGS ? process.env.PUPPETEER_ARGS.split(/\s+/).filter(Boolean) : [],
   });
 
   async function waitModal(page) {

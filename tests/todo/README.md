@@ -52,6 +52,20 @@ npm run shot
 测试下载/待办预览/
 ```
 
+## 自动测试（GitHub Actions）
+
+仓库里有 `.github/workflows/todo-tests.yml`：push / PR 到 `main` 时，
+GitHub 会在干净的 Linux 环境里自动执行 `npm ci` 和 `npm test`。
+
+CI 里会设置：
+
+```bash
+CHROME_PATH=/usr/bin/google-chrome-stable
+PUPPETEER_ARGS="--no-sandbox --disable-dev-shm-usage"
+```
+
+本地 macOS 不需要设置 `PUPPETEER_ARGS`。
+
 ## 约定
 
 - 测试只使用假任务和假任务列表。

@@ -27,6 +27,7 @@ const server = http.createServer((req, res) => {
     executablePath: process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     headless: true,
     defaultViewport: { width: 1200, height: 900, deviceScaleFactor: 1 },
+    args: process.env.PUPPETEER_ARGS ? process.env.PUPPETEER_ARGS.split(/\s+/).filter(Boolean) : [],
   });
 
   async function seed(page, tasks) {
