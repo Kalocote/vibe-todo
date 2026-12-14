@@ -32,7 +32,7 @@ npm test
 - `isolation.js`：检查目录隔离是否完整
 - `layout.js`、`features.js`、`mobile.js`、`improvements.js`
 - `drag.js`、`order.js`、`design-details.js`
-- `phase1.js` 到 `phase7.js`、`phase9.js`（`phase8.js` 是下面的隔离检查）
+- `phase1.js` 到 `phase7.js`、`phase9.js`、`phase10.js`（隔离检查在 `isolation.js`）
 
 ## 只跑一个套件
 

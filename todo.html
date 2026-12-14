@@ -147,7 +147,7 @@
 </div>
 
 <div class="modal" id="modal" hidden>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalMessage">
         <h2 class="modal-title" id="modalTitle"></h2>
         <p class="modal-message" id="modalMessage" hidden></p>
         <input id="modalInput" class="modal-input" type="text" hidden>
@@ -172,7 +172,7 @@
             </div>
         </div>
         <input id="importFile" type="file" accept=".json,application/json" hidden>
-        <p class="modal-error" id="modalError" hidden></p>
+        <p class="modal-error" id="modalError" role="alert" aria-live="assertive" hidden></p>
         <div class="modal-actions">
             <button id="modalCancel" type="button" class="btn-secondary btn-small">取消</button>
             <button id="modalOk" type="button" class="btn-small">确定</button>
@@ -210,6 +210,7 @@
     const toastText = document.querySelector("#toastText");
     const toastAction = document.querySelector("#toastAction");
     const modal = document.querySelector("#modal");
+    const modalCard = modal.querySelector(".modal-card");
     const modalTitle = document.querySelector("#modalTitle");
     const modalMessage = document.querySelector("#modalMessage");
     const modalInput = document.querySelector("#modalInput");
@@ -630,6 +631,28 @@
         showToast(`已移动到「${name}」`);
     }
 
+    const TOAST_MS = 8000;
+
+    function scheduleToastHide(delay) {
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(hideToast, typeof delay === "number" ? delay : TOAST_MS);
+    }
+
+    function pauseToast() {
+        clearTimeout(toastTimer);
+    }
+
+    function resumeToast() {
+        if (!toast.hidden) scheduleToastHide(3000);
+    }
+
+    toast.addEventListener("mouseenter", pauseToast);
+    toast.addEventListener("mouseleave", resumeToast);
+    toast.addEventListener("focusin", pauseToast);
+    toast.addEventListener("focusout", function (event) {
+        if (!toast.contains(event.relatedTarget)) resumeToast();
+    });
+
     function showToast(text, actionLabel, action) {
         toastText.textContent = text;
 
@@ -645,8 +668,7 @@
         toast.hidden = false;
         // 提示出现前再量一次添加区，避免内容变长/变短后位置不准
         syncAddPanelHeight();
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(hideToast, 5000);
+        scheduleToastHide();
     }
 
     function hideToast() {
@@ -707,6 +729,7 @@
         modalCancel.hidden = state.cancelHidden;
         modalOk.textContent = state.okText;
         modal.hidden = false;
+        syncModalDescribedBy();
 
         const target = state.focusInside;
         if (target && target.isConnected && typeof target.focus === "function") {
@@ -735,6 +758,20 @@
         if (resolve) resolve(value);
     }
 
+    function syncModalDescribedBy() {
+        const ids = [];
+        if (!modalMessage.hidden && modalMessage.textContent.trim()) ids.push("modalMessage");
+        if (!modalError.hidden && modalError.textContent.trim()) ids.push("modalError");
+        if (ids.length > 0) modalCard.setAttribute("aria-describedby", ids.join(" "));
+        else modalCard.removeAttribute("aria-describedby");
+    }
+
+    function setModalError(text) {
+        modalError.textContent = text || "";
+        modalError.hidden = !text;
+        syncModalDescribedBy();
+    }
+
     function openModal(options) {
         return new Promise(function (resolve) {
             // 打开新弹窗前把当前弹窗压栈，关掉新弹窗时会原样回来
@@ -749,8 +786,8 @@
             modalTitle.textContent = options.title || "";
             modalMessage.textContent = options.message || "";
             modalMessage.hidden = !options.message;
-            modalError.hidden = true;
             modalError.textContent = "";
+            modalError.hidden = true;
 
             const hasInput = Boolean(options.input);
             const hasSettings = Boolean(options.settings);
@@ -766,6 +803,7 @@
             modalOk.textContent = options.okText || "确定";
 
             modal.hidden = false;
+            syncModalDescribedBy();
             if (hasInput) {
                 modalInput.focus();
                 modalInput.select();
@@ -779,8 +817,7 @@
 
     function submitModal() {
         if (!modalInput.hidden && modalInput.value.trim() === "") {
-            modalError.textContent = "请输入内容";
-            modalError.hidden = false;
+            setModalError("请输入内容");
             modalInput.focus();
             return;
         }
@@ -1251,7 +1288,8 @@
         handle.type = "button";
         handle.className = "drag-handle";
         handle.textContent = "⠿";
-        handle.title = "拖动排序，或聚焦后用上下方向键移动";
+        handle.dataset.focus = "drag";
+        handle.title = "按住拖动排序；键盘聚焦后用上下方向键移动";
         handle.setAttribute("aria-label", `调整「${task.text}」的顺序`);
         handle.addEventListener("keydown", function (event) {
             if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
@@ -1262,6 +1300,7 @@
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
         checkbox.checked = task.done;
+        checkbox.dataset.focus = "check";
         checkbox.setAttribute("aria-label", `完成：${task.text}`);
         checkbox.addEventListener("change", function () {
             setDone(task, checkbox.checked);
@@ -1579,6 +1618,18 @@
     }
 
     function render() {
+        const active = document.activeElement;
+        const activeInList = active && list.contains(active);
+        const wasEditing = editingId !== null && activeInList && Boolean(active.closest("li.editing"));
+        const restoreFocus = (!wasEditing && activeInList)
+            ? (() => {
+                const row = active.closest("li[data-id]");
+                if (!row) return null;
+                const field = active.dataset.focus || "";
+                return { id: row.dataset.id, field };
+            })()
+            : null;
+
         list.innerHTML = "";
 
         const activeFolder = folders.find(f => f.id === currentFolder);
@@ -1643,6 +1694,25 @@
             text += " · 浏览器存储不可用，改动不会保存";
         }
         hint.textContent = text;
+
+        if (wasEditing) {
+            const edit = list.querySelector(".edit-text");
+            if (edit && document.activeElement !== edit) {
+                const end = edit.value.length;
+                edit.focus();
+                try { edit.setSelectionRange(end, end); } catch (e) {}
+            }
+        } else if (restoreFocus) {
+            const row = [...list.querySelectorAll("li[data-id]")].find(li => li.dataset.id === restoreFocus.id);
+            if (row) {
+                const target =
+                    (restoreFocus.field && row.querySelector(`[data-focus="${CSS.escape(restoreFocus.field)}"]`)) ||
+                    row.querySelector(".drag-handle") ||
+                    row.querySelector(".check-wrap input") ||
+                    row.querySelector("button");
+                if (target && typeof target.focus === "function") target.focus();
+            }
+        }
     }
 
     function addTask() {
@@ -1852,7 +1922,14 @@
         return items;
     }
 
+    const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+
     function importTasks(file) {
+        if (file.size > MAX_IMPORT_BYTES) {
+            showAlert("文件太大", "导入文件不能超过 5MB，请换一个小一点的 JSON 文件。");
+            return;
+        }
+
         const reader = new FileReader();
 
         reader.onload = async function () {
