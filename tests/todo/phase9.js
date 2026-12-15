@@ -55,7 +55,8 @@ const server = http.createServer((req, res) => {
 
     await page.goto(`http://127.0.0.1:${port}/${file}`, { waitUntil: "load" });
     await page.evaluate(() => localStorage.setItem("vibe-theme", "dark"));
-    await page.reload({ waitUntil: "domcontentloaded" });
+    // 用 load 等样式表真正到位；domcontentloaded 下偶发拿不到 color-scheme，造成全量测试抖动
+    await page.reload({ waitUntil: "load" });
 
     const firstPaint = await page.evaluate(() => ({
       htmlDark: document.documentElement.classList.contains("dark"),
@@ -100,7 +101,7 @@ const server = http.createServer((req, res) => {
   const nextPage = await browser.newPage();
   await nextPage.goto(`http://127.0.0.1:${port}/report.html`, { waitUntil: "load" });
   await nextPage.evaluate(() => localStorage.setItem("vibe-theme", "dark"));
-  await nextPage.reload({ waitUntil: "domcontentloaded" });
+  await nextPage.reload({ waitUntil: "load" });
   const shared = await nextPage.evaluate(() => ({
     htmlDark: document.documentElement.classList.contains("dark"),
     saved: localStorage.getItem("vibe-theme"),
