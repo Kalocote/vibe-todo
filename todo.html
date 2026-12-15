@@ -238,6 +238,7 @@
     let brokenData = false;
     let undoState = null;
     let toastTimer = null;
+    let searchTimer = null;
 
     // 存储出问题时只提示一次；提示文案按"空间满"和"完全不可用"区分
     window.VibeStore.onProblem(function (info) {
@@ -1817,6 +1818,23 @@
         render();
     });
 
+    // 搜索输入防抖：连续打字时只保留最后一次，停手 250ms 后再重绘列表。
+    // 输入框和清除按钮仍然立刻更新，避免让人觉得"按键没反应"。
+    function cancelSearchRender() {
+        if (searchTimer !== null) {
+            clearTimeout(searchTimer);
+            searchTimer = null;
+        }
+    }
+
+    function scheduleSearchRender() {
+        cancelSearchRender();
+        searchTimer = setTimeout(function () {
+            searchTimer = null;
+            render();
+        }, 250);
+    }
+
     // 搜索框收缩在图标后面；打开时展开并聚焦
     function syncSearchState(open) {
         searchWrap.classList.toggle("open", open);
@@ -1828,6 +1846,7 @@
     }
 
     function setSearchOpen(open) {
+        cancelSearchRender();
         syncSearchState(open);
 
         if (open) {
@@ -1848,7 +1867,7 @@
 
     searchInput.addEventListener("input", function () {
         searchClear.hidden = searchInput.value === "";
-        render();
+        scheduleSearchRender();
     });
 
     searchInput.addEventListener("keydown", function (event) {
@@ -1856,6 +1875,7 @@
     });
 
     searchClear.addEventListener("click", function () {
+        cancelSearchRender();
         searchInput.value = "";
         searchClear.hidden = true;
         searchInput.focus();
