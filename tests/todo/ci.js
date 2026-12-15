@@ -27,6 +27,9 @@ for (const name of needsDesktopMedia) {
   check(`${name} 显式模拟桌面 hover/pointer 媒体特性`,
     text.includes("Emulation.setEmulatedMedia") && text.includes('"hover"') && text.includes('"pointer"'),
     "避免 CI 默认无 hover 导致样式断言误报");
+  check(`${name} 设置 media: screen（避免无媒体类型导致查询不匹配）`,
+    /Emulation\.setEmulatedMedia[\s\S]*media:\s*["']screen["']/.test(text),
+    "CI 的 headless Chrome 需要显式声明 screen");
 }
 
 const failed = results.filter(r => !r.ok);

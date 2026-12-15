@@ -58,6 +58,7 @@ const server = http.createServer((req, res) => {
   await page.setViewport({ width: 1200, height: 900, deviceScaleFactor: 1 });
   const client = await page.createCDPSession();
   const setMedia = (reduced) => client.send("Emulation.setEmulatedMedia", {
+    media: "screen",
     features: [
       { name: "hover", value: "hover" },
       { name: "pointer", value: "fine" },
