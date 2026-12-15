@@ -27,6 +27,7 @@ const suites = [
     "phase11.js",
     "phase12.js",
     "phase13.js",
+    "phase14.js",
     "ci.js",
 ];
 
@@ -64,7 +65,7 @@ check("package-lock.json 已入库", fs.existsSync(path.join(__dirname, "package
 
 // 3. 所有回归套件都在仓库里
 const missing = suites.filter(name => !fs.existsSync(path.join(__dirname, name)));
-check("20 个回归套件都在 tests/todo", missing.length === 0, missing.join(","));
+check("21 个回归套件都在 tests/todo", missing.length === 0, missing.join(","));
 
 const runner = fs.readFileSync(path.join(__dirname, "run-all.js"), "utf8");
 const missingFromRunner = suites.filter(name => !runner.includes(`"${name}"`));

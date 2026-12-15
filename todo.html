@@ -150,7 +150,7 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalMessage">
         <h2 class="modal-title" id="modalTitle"></h2>
         <p class="modal-message" id="modalMessage" hidden></p>
-        <input id="modalInput" class="modal-input" type="text" hidden>
+        <input id="modalInput" class="modal-input" type="text" aria-labelledby="modalTitle" hidden>
         <div class="modal-settings" id="modalSettings" hidden>
             <label class="setting-row" for="settingDark">
                 <span class="setting-copy">
@@ -731,6 +731,7 @@
         modalOk.textContent = state.okText;
         modal.hidden = false;
         syncModalDescribedBy();
+        syncModalInputAria();
 
         const target = state.focusInside;
         if (target && target.isConnected && typeof target.focus === "function") {
@@ -767,10 +768,25 @@
         else modalCard.removeAttribute("aria-describedby");
     }
 
+    function syncModalInputAria() {
+        // 没有输入框时清掉状态，避免下次打开别的弹窗残留 aria-invalid / 错误关联
+        if (modalInput.hidden) {
+            modalInput.removeAttribute("aria-invalid");
+            modalInput.removeAttribute("aria-describedby");
+            return;
+        }
+
+        const hasError = !modalError.hidden && modalError.textContent.trim() !== "";
+        modalInput.setAttribute("aria-invalid", hasError ? "true" : "false");
+        if (hasError) modalInput.setAttribute("aria-describedby", "modalError");
+        else modalInput.removeAttribute("aria-describedby");
+    }
+
     function setModalError(text) {
         modalError.textContent = text || "";
         modalError.hidden = !text;
         syncModalDescribedBy();
+        syncModalInputAria();
     }
 
     function openModal(options) {
@@ -805,6 +821,7 @@
 
             modal.hidden = false;
             syncModalDescribedBy();
+            syncModalInputAria();
             if (hasInput) {
                 modalInput.focus();
                 modalInput.select();
@@ -824,6 +841,11 @@
         }
         closeModal(modalInput.hidden ? true : modalInput.value);
     }
+
+    modalInput.addEventListener("input", function () {
+        // 用户已经开始改正，就别把旧错误继续读给读屏软件
+        if (!modalError.hidden) setModalError("");
+    });
 
     modalOk.addEventListener("click", submitModal);
     modalCancel.addEventListener("click", function () {
