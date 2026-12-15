@@ -21,6 +21,7 @@ const suites = [
     "phase9.js",
     "phase10.js",
     "phase11.js",
+    "ci.js",
 ];
 
 let failed = 0;

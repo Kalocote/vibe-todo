@@ -56,6 +56,16 @@ const server = http.createServer((req, res) => {
   }, name);
 
   await page.setViewport({ width: 1200, height: 900, deviceScaleFactor: 1 });
+  const client = await page.createCDPSession();
+  const setMedia = (reduced) => client.send("Emulation.setEmulatedMedia", {
+    features: [
+      { name: "hover", value: "hover" },
+      { name: "pointer", value: "fine" },
+      { name: "prefers-reduced-motion", value: reduced },
+    ],
+  });
+  // CI 的 headless Chrome 可能默认没有 hover/pointer，这里显式模拟桌面鼠标环境
+  await setMedia("no-preference");
   await page.goto(`http://127.0.0.1:${port}/todo.html`, { waitUntil: "load" });
   await seed();
   await page.reload({ waitUntil: "load" });
@@ -180,12 +190,12 @@ const server = http.createServer((req, res) => {
   check("深色模式卡片有细描边", darkRing.includes("inset"), darkRing.slice(0, 60));
 
   // 减少动态效果
-  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await setMedia("reduce");
   const reduced = await page.evaluate(() =>
     getComputedStyle(document.querySelector("#taskList li")).transitionDuration);
   check("系统开启减少动态时过渡几乎关闭",
     reduced.split(",").every(value => parseFloat(value) < 0.001), reduced);
-  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+  await setMedia("no-preference");
 
   // 手机端
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
