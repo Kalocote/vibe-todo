@@ -946,18 +946,22 @@
     });
 
     // 撤销：直接恢复操作前的完整状态，避免只补回任务导致顺序/筛选异常
-    function offerUndo(snapshot, message) {
+    function offerUndo(snapshot, message, options) {
         if (undoState) clearTimeout(undoState.timer);
+
+        const settings = options || {};
+        const duration = typeof settings.duration === "number" ? settings.duration : 5000;
+        const actionLabel = settings.actionLabel || "撤销";
 
         undoState = {
             snapshot: snapshot,
             timer: setTimeout(function () {
                 undoState = null;
                 hideToast();
-            }, 5000),
+            }, duration),
         };
 
-        showToast(message, "撤销", function () {
+        showToast(message, actionLabel, function () {
             if (!undoState) return;
             clearTimeout(undoState.timer);
             const saved = undoState.snapshot;
@@ -2006,9 +2010,10 @@
                     }
                 }
 
+                const previousCount = tasks.length;
                 const ok = await askConfirm(
                     "导入任务",
-                    `导入 ${imported.length} 项任务，替换当前的 ${tasks.length} 项？`,
+                    `导入 ${imported.length} 项任务，会替换当前 ${previousCount} 项任务；任务列表会一起导入。`,
                     "导入"
                 );
                 if (!ok) return;
@@ -2023,7 +2028,10 @@
                 saveTasks();
                 renderFolders();
                 render();
-                offerUndo(snapshot, `已导入 ${imported.length} 项任务`);
+                offerUndo(snapshot, `已导入 ${imported.length} 项任务，原 ${previousCount} 项已替换`, {
+                    duration: 8000,
+                    actionLabel: "撤销导入",
+                });
             } catch (error) {
                 await showAlert("导入失败", error.message);
             }
