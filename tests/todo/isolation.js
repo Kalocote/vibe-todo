@@ -1,4 +1,5 @@
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -73,7 +74,7 @@ const missingFromRunner = suites.filter(name => !runner.includes(`"${name}"`));
 check("run-all.js 包含所有回归套件", missingFromRunner.length === 0, missingFromRunner.join(","));
 
 // 4. 测试不绑死某台电脑的用户目录
-const homePath = "/Users/" + "qingxinguo";
+const homePath = os.homedir();
 const scripts = fs.readdirSync(__dirname).filter(name => name.endsWith(".js"));
 const hardcoded = scripts.filter(name => {
     if (name === "isolation.js") return false;
