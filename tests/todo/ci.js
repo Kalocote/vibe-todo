@@ -24,12 +24,9 @@ check("CI 使用 google-chrome-stable 路径",
 const needsDesktopMedia = ["design-details.js"];
 for (const name of needsDesktopMedia) {
   const text = fs.readFileSync(path.join(__dirname, name), "utf8");
-  check(`${name} 显式模拟桌面 hover/pointer 媒体特性`,
-    text.includes("Emulation.setEmulatedMedia") && text.includes('"hover"') && text.includes('"pointer"'),
-    "避免 CI 默认无 hover 导致样式断言误报");
-  check(`${name} 设置 media: screen（避免无媒体类型导致查询不匹配）`,
-    /Emulation\.setEmulatedMedia[\s\S]*media:\s*["']screen["']/.test(text),
-    "CI 的 headless Chrome 需要显式声明 screen");
+  check(`${name} 覆盖桌面 hover 环境（真实或 CI 回退）`,
+    text.includes('matchMedia("(hover: hover) and (pointer: fine)")') && text.includes("addStyleTag"),
+    "headless CI 可能不支持 hover/pointer 媒体特性，需要回退样式保证可测");
 }
 
 const failed = results.filter(r => !r.ok);

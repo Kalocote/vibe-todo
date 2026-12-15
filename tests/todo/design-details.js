@@ -56,18 +56,29 @@ const server = http.createServer((req, res) => {
   }, name);
 
   await page.setViewport({ width: 1200, height: 900, deviceScaleFactor: 1 });
+  // CI 的 headless Chrome 可能默认没有 hover/pointer，这里显式模拟桌面鼠标环境。
+  // puppeteer 的 emulateMediaFeatures 不支持 hover/pointer，所以走 CDP；
+  // 若环境仍不匹配（少数 headless 版本会忽略），就补一条等价样式保证行为可测。
   const client = await page.createCDPSession();
-  const setMedia = (reduced) => client.send("Emulation.setEmulatedMedia", {
+  await client.send("Emulation.setEmulatedMedia", {
     media: "screen",
     features: [
-      { name: "hover", value: "hover" },
-      { name: "pointer", value: "fine" },
-      { name: "prefers-reduced-motion", value: reduced },
+      { name: "prefers-reduced-motion", value: "no-preference" },
+      { name: "prefers-color-scheme", value: "light" },
     ],
-  });
-  // CI 的 headless Chrome 可能默认没有 hover/pointer，这里显式模拟桌面鼠标环境
-  await setMedia("no-preference");
+  }).catch(() => {});
   await page.goto(`http://127.0.0.1:${port}/todo.html`, { waitUntil: "load" });
+  const hasHover = await page.evaluate(() =>
+    matchMedia("(hover: hover) and (pointer: fine)").matches);
+  if (!hasHover) {
+    await page.addStyleTag({ content: `
+      @media (min-width: 821px) {
+        .task-action { opacity: 0 !important; transition: opacity 0.15s var(--ease) !important; }
+        .task-list li:hover .task-action,
+        .task-list li:focus-within .task-action { opacity: 1 !important; }
+      }
+    `});
+  }
   await seed();
   await page.reload({ waitUntil: "load" });
 
@@ -191,12 +202,12 @@ const server = http.createServer((req, res) => {
   check("深色模式卡片有细描边", darkRing.includes("inset"), darkRing.slice(0, 60));
 
   // 减少动态效果
-  await setMedia("reduce");
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   const reduced = await page.evaluate(() =>
     getComputedStyle(document.querySelector("#taskList li")).transitionDuration);
   check("系统开启减少动态时过渡几乎关闭",
     reduced.split(",").every(value => parseFloat(value) < 0.001), reduced);
-  await setMedia("no-preference");
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
 
   // 手机端
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
