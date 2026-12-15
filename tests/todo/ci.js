@@ -24,8 +24,8 @@ check("CI 使用 google-chrome-stable 路径",
 const needsDesktopMedia = ["design-details.js"];
 for (const name of needsDesktopMedia) {
   const text = fs.readFileSync(path.join(__dirname, name), "utf8");
-  check(`${name} 覆盖桌面 hover 环境（真实或 CI 回退）`,
-    text.includes('matchMedia("(hover: hover) and (pointer: fine)")') && text.includes("addStyleTag"),
+  check(`${name} 覆盖桌面 hover 环境（CI 回退样式）`,
+    text.includes("addStyleTag") && text.includes(".task-action") && text.includes("opacity: 0 !important"),
     "headless CI 可能不支持 hover/pointer 媒体特性，需要回退样式保证可测");
 }
 

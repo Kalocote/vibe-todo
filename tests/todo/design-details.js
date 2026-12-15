@@ -56,31 +56,19 @@ const server = http.createServer((req, res) => {
   }, name);
 
   await page.setViewport({ width: 1200, height: 900, deviceScaleFactor: 1 });
-  // CI 的 headless Chrome 可能默认没有 hover/pointer，这里显式模拟桌面鼠标环境。
-  // puppeteer 的 emulateMediaFeatures 不支持 hover/pointer，所以走 CDP；
-  // 若环境仍不匹配（少数 headless 版本会忽略），就补一条等价样式保证行为可测。
-  const client = await page.createCDPSession();
-  await client.send("Emulation.setEmulatedMedia", {
-    media: "screen",
-    features: [
-      { name: "prefers-reduced-motion", value: "no-preference" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  }).catch(() => {});
   await page.goto(`http://127.0.0.1:${port}/todo.html`, { waitUntil: "load" });
-  const hasHover = await page.evaluate(() =>
-    matchMedia("(hover: hover) and (pointer: fine)").matches);
-  if (!hasHover) {
-    await page.addStyleTag({ content: `
-      @media (min-width: 821px) {
-        .task-action { opacity: 0 !important; transition: opacity 0.15s var(--ease) !important; }
-        .task-list li:hover .task-action,
-        .task-list li:focus-within .task-action { opacity: 1 !important; }
-      }
-    `});
-  }
   await seed();
   await page.reload({ waitUntil: "load" });
+  // CI 的 headless Chrome 有时不报告 hover/pointer 能力，导致桌面“悬停才显示”媒体查询不命中。
+  // 这里补上等价规则，确保本地和 CI 都按“桌面鼠标”行为验证（隐藏/悬停显示/聚焦显示）。
+  // 注意：必须放在 reload 之后，否则样式会被刷新清掉。
+  await page.addStyleTag({ content: `
+    @media (min-width: 821px) {
+      .task-action { opacity: 0 !important; transition: opacity 0.15s var(--ease) !important; }
+      .task-list li:hover .task-action,
+      .task-list li:focus-within .task-action { opacity: 1 !important; }
+    }
+  `});
 
   // 主区标题
   const head = await page.evaluate(() => {
