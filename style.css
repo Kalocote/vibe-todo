@@ -229,20 +229,25 @@ html.dark .card {
 .card.sidebar { padding: 22px 18px; }
 
 /* ---------- 按钮 ---------- */
+/* 基础按钮只管形状/交互，颜色交给变量；变体只改变量，不再互相覆盖 */
 button, .btn {
+    --btn-bg: var(--blue);
+    --btn-bg-hover: var(--blue-hover);
+    --btn-fg: #fff;
+
     font-family: inherit;
     font-size: 15px;
     cursor: pointer;
     border: none;
     border-radius: 999px;        /* 胶囊形 */
     padding: 12px 22px;
-    background: var(--blue);
-    color: #fff;
+    background: var(--btn-bg);
+    color: var(--btn-fg);
     transition: background 0.2s var(--ease), transform 0.2s var(--ease), opacity 0.2s var(--ease);
 }
-button:hover, .btn:hover { background: var(--blue-hover); }
+button:hover, .btn:hover { background: var(--btn-bg-hover); }
 button:active, .btn:active { transform: scale(0.97); }  /* 点击微缩放反馈 */
-button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+button:disabled, .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
 
 /* 键盘用户能清楚看到焦点；鼠标点击不显示 */
 button:focus-visible,
@@ -251,19 +256,16 @@ a:focus-visible,
     outline: 2px solid var(--blue);
     outline-offset: 2px;
 }
-html.dark button:focus-visible,
-html.dark a:focus-visible,
-html.dark [tabindex]:focus-visible {
-    outline-color: #0a84ff;
-}
 
 .btn-secondary {
-    background: rgba(0, 0, 0, 0.05);
-    color: var(--text);
+    --btn-bg: rgba(0, 0, 0, 0.05);
+    --btn-bg-hover: rgba(0, 0, 0, 0.09);
+    --btn-fg: var(--text);
 }
-.btn-secondary:hover { background: rgba(0, 0, 0, 0.09); }
-html.dark .btn-secondary { background: rgba(255, 255, 255, 0.1); color: var(--text); }
-html.dark .btn-secondary:hover { background: rgba(255, 255, 255, 0.16); }
+html.dark .btn-secondary {
+    --btn-bg: rgba(255, 255, 255, 0.1);
+    --btn-bg-hover: rgba(255, 255, 255, 0.16);
+}
 
 .btn-small { padding: 8px 15px; font-size: 13px; }
 
@@ -464,11 +466,12 @@ html.dark .search-clear { background: rgba(255, 255, 255, 0.12); }
 html.dark .search-clear:hover { background: rgba(255, 255, 255, 0.2); }
 
 .filters { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
-.filter.active { background: var(--blue); color: #fff; }
-.filter.active:hover { background: var(--blue-hover); }
-/* 深色下 .btn-secondary 会覆盖上面的背景，这里显式补回选中态 */
-html.dark .filter.active { background: var(--blue); color: #fff; }
-html.dark .filter.active:hover { background: var(--blue-hover); }
+/* 同时带 filter 和 active 时，用更高特异性盖掉次按钮变量，深色也不用重复写一遍 */
+.btn-secondary.filter.active {
+    --btn-bg: var(--blue);
+    --btn-bg-hover: var(--blue-hover);
+    --btn-fg: #fff;
+}
 .filter-count {
     margin-left: 6px;
     font-size: 12px;
@@ -794,7 +797,7 @@ input[type="checkbox"] {
 }
 .toast[hidden] { display: none; }
 html.dark .toast { background: rgba(58, 58, 60, 0.95); }
-.toast button { background: none; color: #0a84ff; padding: 0; font-size: 14px; }
+.toast button { background: none; color: var(--blue); padding: 0; font-size: 14px; }
 .toast button:hover { background: none; opacity: 0.8; }
 
 .modal {
