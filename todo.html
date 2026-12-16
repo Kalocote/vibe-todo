@@ -159,6 +159,7 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalMessage">
         <h2 class="modal-title" id="modalTitle"></h2>
         <p class="modal-message" id="modalMessage" hidden></p>
+        <div class="modal-choices" id="modalChoices" role="radiogroup" aria-label="导入方式" hidden></div>
         <input id="modalInput" class="modal-input" type="text" aria-labelledby="modalTitle" hidden>
         <div class="modal-settings" id="modalSettings" hidden>
             <label class="setting-row" for="settingDark">
@@ -172,7 +173,7 @@
             <div class="setting-row setting-row-data">
                 <span class="setting-copy">
                     <span class="setting-name">数据</span>
-                    <span class="setting-desc">导入会替换当前任务</span>
+                    <span class="setting-desc">导入可合并或替换当前任务</span>
                 </span>
                 <div class="setting-actions">
                     <button id="importBtn" type="button" class="btn-secondary btn-small">导入</button>
@@ -223,6 +224,7 @@
     const modalCard = modal.querySelector(".modal-card");
     const modalTitle = document.querySelector("#modalTitle");
     const modalMessage = document.querySelector("#modalMessage");
+    const modalChoices = document.querySelector("#modalChoices");
     const modalInput = document.querySelector("#modalInput");
     const modalSettings = document.querySelector("#modalSettings");
     const settingDark = document.querySelector("#settingDark");
@@ -695,6 +697,37 @@
     let modalFocusBack = null;
     const modalStack = [];
 
+    function fillModalChoices(choices, selected) {
+        modalChoices.replaceChildren();
+        for (const item of choices || []) {
+            const label = document.createElement("label");
+            label.className = "setting-row choice-row";
+            const copy = document.createElement("span");
+            copy.className = "setting-copy";
+            const name = document.createElement("span");
+            name.className = "setting-name";
+            name.textContent = item.name;
+            const desc = document.createElement("span");
+            desc.className = "setting-desc";
+            desc.textContent = item.desc || "";
+            copy.append(name, desc);
+
+            const input = document.createElement("input");
+            input.type = "radio";
+            input.name = "modalChoice";
+            input.value = item.value;
+            input.checked = item.value === selected;
+            label.append(copy, input);
+            modalChoices.appendChild(label);
+        }
+        modalChoices.hidden = !(choices && choices.length > 0);
+    }
+
+    function selectedModalChoice() {
+        const checked = modalChoices.querySelector('input[type="radio"]:checked');
+        return checked ? checked.value : null;
+    }
+
     function captureModalState() {
         return {
             resolve: modalResolve,
@@ -703,6 +736,8 @@
             title: modalTitle.textContent,
             message: modalMessage.textContent,
             messageHidden: modalMessage.hidden,
+            choicesHidden: modalChoices.hidden,
+            choicesHtml: modalChoices.innerHTML,
             inputHidden: modalInput.hidden,
             inputValue: modalInput.value,
             inputPlaceholder: modalInput.placeholder,
@@ -720,6 +755,10 @@
             modalInput.focus();
         } else if (!modalSettings.hidden) {
             settingDark.focus();
+        } else if (!modalChoices.hidden) {
+            const radio = modalChoices.querySelector('input[type="radio"]:checked') ||
+                modalChoices.querySelector('input[type="radio"]');
+            if (radio) radio.focus(); else modalOk.focus();
         } else {
             modalOk.focus();
         }
@@ -732,6 +771,8 @@
         modalTitle.textContent = state.title;
         modalMessage.textContent = state.message;
         modalMessage.hidden = state.messageHidden;
+        modalChoices.innerHTML = state.choicesHtml;
+        modalChoices.hidden = state.choicesHidden;
         modalInput.hidden = state.inputHidden;
         modalInput.value = state.inputValue;
         modalInput.placeholder = state.inputPlaceholder;
@@ -818,6 +859,12 @@
             modalError.textContent = "";
             modalError.hidden = true;
 
+            const choices = options.choices || [];
+            const selectedValue = choices.some(c => c.value === options.value)
+                ? options.value
+                : (choices[0] && choices[0].value);
+            fillModalChoices(choices, selectedValue);
+
             const hasInput = Boolean(options.input);
             const hasSettings = Boolean(options.settings);
             modalInput.hidden = !hasInput;
@@ -837,15 +884,18 @@
             if (hasInput) {
                 modalInput.focus();
                 modalInput.select();
-            } else if (hasSettings) {
-                settingDark.focus();
             } else {
-                modalOk.focus();
+                focusModalDefault();
             }
         });
     }
 
     function submitModal() {
+        if (!modalChoices.hidden) {
+            const fallback = modalChoices.querySelector('input[type="radio"]');
+            closeModal(selectedModalChoice() || (fallback && fallback.value) || true);
+            return;
+        }
         if (!modalInput.hidden && modalInput.value.trim() === "") {
             setModalError("请输入内容");
             modalInput.focus();
@@ -921,6 +971,15 @@
         return openModal({
             title: title,
             message: message,
+            okText: okText || "确定",
+        });
+    }
+
+    function askChoice(title, message, choices, okText) {
+        return openModal({
+            title: title,
+            message: message,
+            choices: choices,
             okText: okText || "确定",
         });
     }
@@ -2097,24 +2156,40 @@
                 }
 
                 const previousCount = tasks.length;
-                const ok = await askConfirm(
+                const mode = await askChoice(
                     "导入任务",
-                    `导入 ${imported.length} 项任务，会替换当前 ${previousCount} 项任务；任务列表会一起导入。`,
-                    "导入"
+                    `文件里有 ${imported.length} 项任务，当前有 ${previousCount} 项。请选择导入方式，任务列表会一起导入。`,
+                    [
+                        { value: "replace", name: "替换当前任务", desc: `清空当前 ${previousCount} 项，只保留文件中的任务` },
+                        { value: "merge", name: "合并到当前任务", desc: `保留当前任务，追加文件中的 ${imported.length} 项` },
+                    ],
+                    "开始导入"
                 );
-                if (!ok) return;
+                if (!mode) return;
 
-                // 导入会整体替换，先留一份快照，导入后可以撤销
+                // 两种模式都先留快照，导入后可以整体撤销
                 const snapshot = snapshotState();
                 folders = nextFolders;
-                tasks = imported;
+                if (mode === "merge") {
+                    // 合并后重新编号，避免两批任务的 order 撞在一起
+                    tasks = ensureUniqueIds([
+                        ...tasks.map(task => ({ ...task })),
+                        ...imported.map(task => ({ ...task })),
+                    ]);
+                    tasks.forEach((task, index) => { task.order = index; });
+                } else {
+                    tasks = imported;
+                }
                 clearTransientState();
                 ensureValidCurrentFolder();
                 saveFolders();
                 saveTasks();
                 renderFolders();
                 render();
-                offerUndo(snapshot, `已导入 ${imported.length} 项任务，原 ${previousCount} 项已替换`, {
+                const message = mode === "merge"
+                    ? `已合并导入 ${imported.length} 项任务，当前共 ${tasks.length} 项`
+                    : `已导入 ${imported.length} 项任务，原 ${previousCount} 项已替换`;
+                offerUndo(snapshot, message, {
                     duration: 8000,
                     actionLabel: "撤销导入",
                 });

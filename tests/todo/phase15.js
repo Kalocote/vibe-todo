@@ -59,8 +59,8 @@ const server = http.createServer((req, res) => {
   });
   await page.waitForFunction(() => !document.querySelector("#modal").hidden, { timeout: 5000 });
   const confirmMessage = await page.$eval("#modalMessage", el => el.textContent);
-  check("导入确认：明确说明会替换原任务数",
-    confirmMessage.includes("替换当前 2 项任务"), confirmMessage);
+  check("导入确认：说明文件中的任务数和当前任务数",
+    confirmMessage.includes("文件里有 1 项任务") && confirmMessage.includes("当前有 2 项"), confirmMessage);
 
   await page.click("#modalOk");
   await page.waitForFunction(() =>

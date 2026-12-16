@@ -833,6 +833,15 @@ html.dark .toast { background: rgba(58, 58, 60, 0.95); }
     line-height: 1.6;
 }
 .modal-input { width: 100%; margin-top: 16px; }
+.modal-choices { display: grid; gap: 10px; margin-top: 16px; }
+.modal-choices[hidden] { display: none; }
+.choice-row { cursor: pointer; }
+.choice-row input[type="radio"] {
+    width: 20px; height: 20px;
+    margin: 0;
+    accent-color: var(--blue);
+    flex: none;
+}
 .modal-settings { margin-top: 18px; }
 .setting-row {
     display: flex;
