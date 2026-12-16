@@ -84,7 +84,7 @@ const server = http.createServer((req, res) => {
 
   // 筛选掉的任务不应留下旧节点
   await page.evaluate(() => {
-    const btn = [...document.querySelectorAll(".filter")].find(b => b.dataset.filter === "done");
+    const btn = [...document.querySelectorAll(".filter[data-filter]")].find(b => b.dataset.filter === "done");
     btn.click();
   });
   const filtered = await page.evaluate(() => ({

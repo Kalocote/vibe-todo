@@ -199,7 +199,7 @@ const server = http.createServer((req, res) => {
   await page.reload({ waitUntil: "load" });
   const dark = await page.evaluate(() => {
     const active = document.querySelector(".filter.active");
-    const idle = [...document.querySelectorAll(".filter")]
+    const idle = [...document.querySelectorAll(".filter[data-filter]")]
       .find(btn => !btn.classList.contains("active"));
     return {
       dark: document.body.classList.contains("dark"),

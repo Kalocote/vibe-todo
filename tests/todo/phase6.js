@@ -97,19 +97,19 @@ const server = http.createServer((req, res) => {
     ]);
 
     const initial = await page.evaluate(() =>
-      [...document.querySelectorAll(".filter")].map(b => b.dataset.filter + ":" + b.getAttribute("aria-pressed")));
+      [...document.querySelectorAll(".filter[data-filter]")].map(b => b.dataset.filter + ":" + b.getAttribute("aria-pressed")));
     check("筛选按钮有 aria-pressed 初始值",
       initial.join(",") === "all:true,active:false,done:false", initial.join(","));
 
     await page.click('.filter[data-filter="active"]');
     const active = await page.evaluate(() =>
-      [...document.querySelectorAll(".filter")].map(b => b.dataset.filter + ":" + b.getAttribute("aria-pressed")));
+      [...document.querySelectorAll(".filter[data-filter]")].map(b => b.dataset.filter + ":" + b.getAttribute("aria-pressed")));
     check("切换筛选后 aria-pressed 跟着变",
       active.join(",") === "all:false,active:true,done:false", active.join(","));
 
     await page.click('.filter[data-filter="done"]');
     const done = await page.evaluate(() =>
-      [...document.querySelectorAll(".filter")].map(b => b.dataset.filter + ":" + b.getAttribute("aria-pressed")));
+      [...document.querySelectorAll(".filter[data-filter]")].map(b => b.dataset.filter + ":" + b.getAttribute("aria-pressed")));
     check("再切换筛选后 aria-pressed 仍正确",
       done.join(",") === "all:false,active:false,done:true", done.join(","));
     check("筛选 aria：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));

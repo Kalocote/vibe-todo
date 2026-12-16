@@ -27,6 +27,7 @@ const suites = [
     "phase15.js",
     "phase16.js",
     "phase17.js",
+    "phase18.js",
     "ci.js",
 ];
 

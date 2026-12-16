@@ -129,6 +129,25 @@
         });
     }
 
+    // 智能视图：逾期 / 今天 / 未来 7 天，三档互不重叠，只看未完成且有到期日的任务
+    function smartViewMatch(task, view, today) {
+        if (view === "all") return true;
+        if (!task || task.done) return false;
+
+        const due = typeof task.due === "string" ? task.due : "";
+        if (!DATE_PATTERN.test(due)) return false;
+
+        const base = today || todayString();
+        if (view === "overdue") return due < base;
+        if (view === "today") return due === base;
+        if (view === "week") {
+            const end = parseDateString(base);
+            end.setDate(end.getDate() + 7);
+            return due > base && due <= formatDate(end);
+        }
+        return false;
+    }
+
     return {
         DATE_PATTERN: DATE_PATTERN,
         PRIORITY_RANK: PRIORITY_RANK,
@@ -140,5 +159,6 @@
         normalizeTask: normalizeTask,
         nextDueInfo: nextDueInfo,
         sortTasks: sortTasks,
+        smartViewMatch: smartViewMatch,
     };
 });

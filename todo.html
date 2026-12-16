@@ -41,6 +41,15 @@
                     </div>
                 </div>
 
+                <div class="side-group side-smart">
+                    <span class="side-label">智能视图</span>
+                    <div class="filters filters-vertical">
+                        <button class="filter btn-secondary btn-small" data-smart="today" aria-pressed="false">今天<span class="filter-count" data-smart-count="today">0</span></button>
+                        <button class="filter btn-secondary btn-small" data-smart="week" aria-pressed="false">本周<span class="filter-count" data-smart-count="week">0</span></button>
+                        <button class="filter btn-secondary btn-small" data-smart="overdue" aria-pressed="false">逾期<span class="filter-count" data-smart-count="overdue">0</span></button>
+                    </div>
+                </div>
+
                 <div class="side-group side-priority">
                     <span class="side-label">优先级</span>
                     <select id="priorityFilter" aria-label="按优先级筛选">
@@ -201,7 +210,8 @@
     const listCount = document.querySelector("#listCount");
     const list = document.querySelector("#taskList");
     const hint = document.querySelector("#hint");
-    const filterBtns = document.querySelectorAll(".filter");
+    const filterBtns = document.querySelectorAll(".filter[data-filter]");
+    const smartBtns = document.querySelectorAll(".filter[data-smart]");
     const clearBtn = document.querySelector("#clearDone");
     const exportBtn = document.querySelector("#exportBtn");
     const importBtn = document.querySelector("#importBtn");
@@ -230,6 +240,7 @@
     const MAX_TEXT_LENGTH = 200;
 
     let currentFilter = "all";
+    let currentSmart = "all";    // "all"=普通视图，其余=今天/本周/逾期
     let currentFolder = "all";   // "all"=全部，""=未分类，其余=文件夹 id
     let sortMode = window.VibeStore.get(SORT_KEY) === "manual" ? "manual" : "auto";
     let draggedTaskId = null;
@@ -458,6 +469,7 @@
             }
             if (priorityFilter.value !== "all" && task.priority !== priorityFilter.value) return false;
             if (query !== "" && !task.text.toLowerCase().includes(query)) return false;
+            if (!window.TodoLogic.smartViewMatch(task, currentSmart, todayString())) return false;
             return true;
         }), mode);
     }
@@ -971,6 +983,7 @@
             folders = saved.folders.map(f => ({ ...f }));
             currentFolder = saved.currentFolder;
             currentFilter = saved.currentFilter;
+            currentSmart = saved.currentSmart || "all";
             sortMode = saved.sortMode;
             priorityFilter.value = saved.priorityFilter;
             searchInput.value = saved.search;
@@ -999,6 +1012,7 @@
             folders: folders.map(f => ({ ...f })),
             currentFolder: currentFolder,
             currentFilter: currentFilter,
+            currentSmart: currentSmart,
             sortMode: sortMode,
             priorityFilter: priorityFilter.value,
             search: searchInput.value,
@@ -1629,14 +1643,38 @@
             active: tasks.filter(t => !t.done).length,
             done: tasks.filter(t => t.done).length,
         };
-        for (const span of document.querySelectorAll(".filter-count")) {
+        for (const span of document.querySelectorAll("[data-count]")) {
             span.textContent = counts[span.dataset.count];
+        }
+
+        // 智能视图计数沿用当前文件夹/优先级/搜索范围，但不受状态筛选影响
+        const today = todayString();
+        const smartCounts = { today: 0, week: 0, overdue: 0 };
+        for (const task of tasks) {
+            for (const view of Object.keys(smartCounts)) {
+                if (!window.TodoLogic.smartViewMatch(task, view, today)) continue;
+                if (currentFolder === "" && task.folderId !== "") continue;
+                if (currentFolder !== "all" && currentFolder !== "" &&
+                    task.folderId !== currentFolder) continue;
+                if (priorityFilter.value !== "all" && task.priority !== priorityFilter.value) continue;
+                const query = searchInput.value.trim().toLowerCase();
+                if (query !== "" && !task.text.toLowerCase().includes(query)) continue;
+                smartCounts[view]++;
+            }
+        }
+        for (const span of document.querySelectorAll("[data-smart-count]")) {
+            span.textContent = smartCounts[span.dataset.smartCount];
         }
     }
 
     function syncFilterButtons() {
         for (const btn of filterBtns) {
-            const active = btn.dataset.filter === currentFilter;
+            const active = currentSmart === "all" && btn.dataset.filter === currentFilter;
+            btn.classList.toggle("active", active);
+            btn.setAttribute("aria-pressed", active ? "true" : "false");
+        }
+        for (const btn of smartBtns) {
+            const active = btn.dataset.smart === currentSmart;
             btn.classList.toggle("active", active);
             btn.setAttribute("aria-pressed", active ? "true" : "false");
         }
@@ -1644,6 +1682,7 @@
 
     function resetFilters() {
         currentFilter = "all";
+        currentSmart = "all";
         currentFolder = "all";
         priorityFilter.value = "all";
         searchInput.value = "";
@@ -1866,7 +1905,17 @@
 
     for (const btn of filterBtns) {
         btn.addEventListener("click", function () {
+            currentSmart = "all";
             currentFilter = btn.dataset.filter;
+            render();
+        });
+    }
+
+    for (const btn of smartBtns) {
+        btn.addEventListener("click", function () {
+            // 再点一次当前视图就回到全部，和状态筛选保持一致的简单心智模型
+            currentSmart = currentSmart === btn.dataset.smart ? "all" : btn.dataset.smart;
+            currentFilter = "all";
             render();
         });
     }

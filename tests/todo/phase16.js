@@ -61,7 +61,7 @@ const server = http.createServer((req, res) => {
         primary: style(q("#modalOk")),
         secondary: style(q("#modalCancel")),
         active: style(q(".filter.active")),
-        idle: style([...document.querySelectorAll(".filter")]
+        idle: style([...document.querySelectorAll(".filter[data-filter]")]
           .find(btn => !btn.classList.contains("active"))),
         toastAction: style(q("#toastAction")),
       };
