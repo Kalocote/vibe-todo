@@ -1258,11 +1258,16 @@
         }
     }
 
-    function renderTaskRow(task) {
-        const li = document.createElement("li");
-        if (task.done) li.className = "done";
+    function renderTaskRow(task, existingLi) {
+        const li = existingLi || document.createElement("li");
+        li.className = task.done ? "done" : "";
         li.draggable = true;
         li.dataset.id = task.id;
+        li.replaceChildren();
+
+        // 行节点按 id 复用，拖拽监听只在首次创建时绑定，避免重复叠加
+        if (!li.dataset.bound) {
+        li.dataset.bound = "1";
 
         li.addEventListener("dragstart", function (event) {
             draggedTaskId = task.id;
@@ -1310,6 +1315,7 @@
 
             reorderTask(id, task.id, after);
         });
+        }
 
         const handle = document.createElement("button");
         handle.type = "button";
@@ -1465,12 +1471,14 @@
         });
 
         li.append(handle, checkWrap, main, edit, del, more, menu);
-        list.appendChild(li);
+        return li;
     }
 
-    function renderEditRow(task) {
-        const li = document.createElement("li");
+    function renderEditRow(task, existingLi) {
+        const li = existingLi || document.createElement("li");
         li.className = "editing";
+        li.dataset.id = task.id;
+        li.replaceChildren();
 
         // 重绘时优先用草稿，避免切换筛选/搜索把用户正在输入的内容清掉
         const draft = editDraft && editDraft.id === task.id
@@ -1612,7 +1620,7 @@
 
         form.append(editText, editPriority, editDue, editRepeat, editFolder, save, cancel);
         li.appendChild(form);
-        list.appendChild(li);
+        return li;
     }
 
     function updateFilterCounts() {
@@ -1657,22 +1665,51 @@
             })()
             : null;
 
-        list.innerHTML = "";
-
         const activeFolder = folders.find(f => f.id === currentFolder);
         input.placeholder = activeFolder
             ? `在「${activeFolder.name}」里添加任务…`
             : "添加任务";
 
         const shown = visibleTasks();
+        const shownIds = new Set(shown.map(t => t.id));
+
+        // 只删掉不再显示的行；留下来的行按 id 复用，避免整表重建
+        for (const row of [...list.children]) {
+            if (!row.dataset.id || !shownIds.has(row.dataset.id)) {
+                if (!row.dataset.empty || shown.length > 0) row.remove();
+                continue;
+            }
+            if (row.classList.contains("editing") !== (row.dataset.id === editingId)) {
+                row.remove();
+                continue;
+            }
+            row.classList.remove("done-start");
+            for (const label of row.querySelectorAll(".done-label")) label.remove();
+        }
+
+        let nextIndex = 0;
         for (const task of shown) {
-            if (task.id === editingId) renderEditRow(task);
-            else renderTaskRow(task);
+            const existing = [...list.children].find(row =>
+                row.dataset.id === task.id &&
+                row.classList.contains("editing") === (task.id === editingId));
+            const row = task.id === editingId
+                ? renderEditRow(task, existing)
+                : renderTaskRow(task, existing);
+            if (list.children[nextIndex] !== row) {
+                list.insertBefore(row, list.children[nextIndex] || null);
+            }
+            nextIndex++;
         }
 
         if (shown.length === 0) {
-            const empty = document.createElement("li");
+            let empty = [...list.children].find(row => row.dataset.empty === "1");
+            if (!empty) {
+                empty = document.createElement("li");
+                empty.dataset.empty = "1";
+                list.appendChild(empty);
+            }
             empty.className = "empty";
+            empty.replaceChildren();
 
             if (tasks.length === 0) {
                 empty.textContent = "还没有任务，添加一个吧";

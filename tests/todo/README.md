@@ -32,7 +32,7 @@ npm test
 - `isolation.js`：检查目录隔离是否完整
 - `layout.js`、`features.js`、`mobile.js`、`improvements.js`
 - `drag.js`、`order.js`、`design-details.js`
-- `phase1.js` 到 `phase7.js`、`phase9.js` 到 `phase16.js`
+- `phase1.js` 到 `phase7.js`、`phase9.js` 到 `phase17.js`
 - `ci.js`：CI 环境容易踩坑的检查（比如锁文件、桌面媒体特性模拟）
 
 ## 只跑一个套件
