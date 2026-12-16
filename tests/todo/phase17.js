@@ -7,7 +7,7 @@ const ROOT = path.resolve(__dirname, "../..");
 const results = [];
 function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra }); }
 
-const pageHtml = fs.readFileSync(path.join(ROOT, "todo.html"), "utf8");
+const pageHtml = fs.readFileSync(path.join(ROOT, "todo/app.js"), "utf8");
 
 const server = http.createServer((req, res) => {
   const urlPath = decodeURIComponent(req.url.split("?")[0]);

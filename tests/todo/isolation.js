@@ -34,6 +34,7 @@ const suites = [
     "phase17.js",
     "phase18.js",
     "phase19.js",
+    "phase20.js",
     "ci.js",
 ];
 
@@ -58,6 +59,8 @@ check("todo/logic.js 暴露三个纯函数", Boolean(
 const page = fs.readFileSync(path.join(ROOT, "todo.html"), "utf8");
 check("todo.html 从 todo/logic.js 加载逻辑",
     page.includes('src="todo/logic.js"') && !page.includes('src="todo-logic.js"'));
+check("todo.html 从 todo/app.js 加载交互逻辑",
+    page.includes('src="todo/app.js"') && !/<script>\s*\n\s*const input/.test(page));
 
 // 2. 测试目录自带依赖和入口
 const packagePath = path.join(__dirname, "package.json");
@@ -71,7 +74,7 @@ check("package-lock.json 已入库", fs.existsSync(path.join(__dirname, "package
 
 // 3. 所有回归套件都在仓库里
 const missing = suites.filter(name => !fs.existsSync(path.join(__dirname, name)));
-check("26 个回归套件都在 tests/todo", missing.length === 0, missing.join(","));
+check("27 个回归套件都在 tests/todo", missing.length === 0, missing.join(","));
 
 const runner = fs.readFileSync(path.join(__dirname, "run-all.js"), "utf8");
 const missingFromRunner = suites.filter(name => !runner.includes(`"${name}"`));
