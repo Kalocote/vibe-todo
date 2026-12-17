@@ -169,22 +169,13 @@ function saveFolders() {
     window.VibeStore.set(FOLDERS_KEY, JSON.stringify(folders));
 }
 
+// 日期工具统一用 logic.js，避免两份定义漂移
 function todayString() {
-    const now = new Date();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    return `${now.getFullYear()}-${month}-${day}`;
+    return window.TodoLogic.todayString();
 }
 
 function parseDateString(str) {
-    const parts = str.split("-").map(Number);
-    return new Date(parts[0], parts[1] - 1, parts[2]);
-}
-
-function formatDate(date) {
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${date.getFullYear()}-${month}-${day}`;
+    return window.TodoLogic.parseDateString(str);
 }
 
 // 从"今天或原到期日"往后推一个周期。过期的重复任务只生成下一次，不补历史。
@@ -1503,29 +1494,33 @@ function renderEditRow(task, existingLi) {
     return li;
 }
 
+function matchesCurrentScope(task) {
+    if (currentFolder === "" && task.folderId !== "") return false;
+    if (currentFolder !== "all" && currentFolder !== "" && task.folderId !== currentFolder) return false;
+    if (priorityFilter.value !== "all" && task.priority !== priorityFilter.value) return false;
+    const query = searchInput.value.trim().toLowerCase();
+    if (query !== "" && !task.text.toLowerCase().includes(query)) return false;
+    return true;
+}
+
 function updateFilterCounts() {
+    // 状态计数跟随当前文件夹/优先级/搜索范围，避免“当前列表只有 1 项”却显示全局数字
+    const scoped = tasks.filter(matchesCurrentScope);
     const counts = {
-        all: tasks.length,
-        active: tasks.filter(t => !t.done).length,
-        done: tasks.filter(t => t.done).length,
+        all: scoped.length,
+        active: scoped.filter(t => !t.done).length,
+        done: scoped.filter(t => t.done).length,
     };
     for (const span of document.querySelectorAll("[data-count]")) {
         span.textContent = counts[span.dataset.count];
     }
 
-    // 智能视图计数沿用当前文件夹/优先级/搜索范围，但不受状态筛选影响
+    // 智能视图计数沿用同一范围，但不受状态筛选影响
     const today = todayString();
     const smartCounts = { today: 0, week: 0, overdue: 0 };
-    for (const task of tasks) {
+    for (const task of scoped) {
         for (const view of Object.keys(smartCounts)) {
-            if (!window.TodoLogic.smartViewMatch(task, view, today)) continue;
-            if (currentFolder === "" && task.folderId !== "") continue;
-            if (currentFolder !== "all" && currentFolder !== "" &&
-                task.folderId !== currentFolder) continue;
-            if (priorityFilter.value !== "all" && task.priority !== priorityFilter.value) continue;
-            const query = searchInput.value.trim().toLowerCase();
-            if (query !== "" && !task.text.toLowerCase().includes(query)) continue;
-            smartCounts[view]++;
+            if (window.TodoLogic.smartViewMatch(task, view, today)) smartCounts[view]++;
         }
     }
     for (const span of document.querySelectorAll("[data-smart-count]")) {
@@ -1592,11 +1587,16 @@ function render() {
         for (const label of row.querySelectorAll(".done-label")) label.remove();
     }
 
+    // 先建索引，避免每个任务都线性扫描整个列表（O(n²)）
+    const rowById = new Map(
+        [...list.children]
+            .filter(row => row.dataset.id)
+            .map(row => [row.dataset.id, row])
+    );
+
     let nextIndex = 0;
     for (const task of shown) {
-        const existing = [...list.children].find(row =>
-            row.dataset.id === task.id &&
-            row.classList.contains("editing") === (task.id === editingId));
+        const existing = rowById.get(task.id);
         const row = task.id === editingId
             ? renderEditRow(task, existing)
             : renderTaskRow(task, existing);
