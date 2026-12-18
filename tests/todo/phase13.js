@@ -70,6 +70,18 @@ check("深色 --text-3 在页面底色上 ≥ 4.5:1",
 check("深色 --text-3 在深色卡片上 ≥ 4.5:1",
   darkOnCard >= 4.5, darkOnCard.toFixed(2));
 
+// 替换导入的警示是 12px 小字，浅色模式不能直接用亮红
+const lightWarning = variable(light, "red-text");
+const darkWarning = variable(dark, "red-text");
+const warningUsesVariable = /\.setting-desc-warning\s*\{[^}]*color:\s*var\(--red-text\)/.test(css);
+check("解析到浅色/深色警示文字颜色变量",
+  Boolean(lightWarning && darkWarning), `${lightWarning} / ${darkWarning}`);
+check("警示样式引用 --red-text，而不是写死颜色", warningUsesVariable, String(warningUsesVariable));
+check("浅色警示文字在卡片白底上 ≥ 4.5:1",
+  contrast(lightWarning, lightSurface) >= 4.5, contrast(lightWarning, lightSurface).toFixed(2));
+check("深色警示文字在深色卡片上 ≥ 4.5:1",
+  contrast(darkWarning, darkSurface) >= 4.5, contrast(darkWarning, darkSurface).toFixed(2));
+
 // 辅助文字仍然要比次要文字浅一点，避免层级完全消失
 const lightText2 = variable(light, "text-2");
 check("浅色 --text-3 比 --text-2 略浅但不过分接近",

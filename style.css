@@ -18,6 +18,7 @@
     --green: #34c759;              /* iOS 系统色 */
     --orange: #ff9500;
     --red: #ff3b30;
+    --red-text: #b3261e;          /* 警示小字：白底上满足 4.5:1 */
 
     /* 圆角 */
     --r-card: 22px;
@@ -58,6 +59,7 @@ html.dark {
     --blue: #0a84ff;
     --blue-hover: #409cff;
     --line: rgba(255, 255, 255, 0.12);
+    --red-text: #ff3b30;          /* 深色卡片上仍满足 4.5:1 */
 }
 
 /* ---------- 顶部毛玻璃导航 ---------- */
@@ -857,7 +859,7 @@ html.dark .setting-row { background: rgba(255, 255, 255, 0.07); }
 .setting-copy { display: flex; flex-direction: column; gap: 2px; }
 .setting-name { font-size: 15px; font-weight: 500; }
 .setting-desc { font-size: 12px; color: var(--text-3); }
-.setting-desc-warning { color: var(--red); font-weight: 600; }
+.setting-desc-warning { color: var(--red-text); font-weight: 600; }
 .setting-row input[type="checkbox"] { width: 22px; height: 22px; }
 .setting-divider { height: 1px; background: var(--line); margin: 14px 4px; }
 .setting-row-data { align-items: flex-start; cursor: default; }

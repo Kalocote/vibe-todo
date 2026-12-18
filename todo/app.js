@@ -2017,12 +2017,12 @@ function importTasks(file) {
             const snapshot = snapshotState();
             folders = nextFolders;
             if (mode === "merge") {
-                // 合并后重新编号，避免两批任务的 order 撞在一起
+                // order 才是手动排序的真实顺序，tasks 数组只是存放顺序，不能直接按数组下标重编号
+                const start = nextOrder();
                 tasks = ensureUniqueIds([
                     ...tasks.map(task => ({ ...task })),
-                    ...imported.map(task => ({ ...task })),
+                    ...imported.map((task, index) => ({ ...task, order: start + index })),
                 ]);
-                tasks.forEach((task, index) => { task.order = index; });
             } else {
                 tasks = imported;
             }
