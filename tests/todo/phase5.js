@@ -213,6 +213,7 @@ const server = http.createServer((req, res) => {
       window.importTasks(new File([JSON.stringify(payload)], "tasks.json", { type: "application/json" }));
     });
     await page.waitForFunction(() => document.querySelector("#modalTitle").textContent === "导入任务");
+    await page.click('#modalChoices input[value="replace"]');
     await page.click("#modalOk");
     await page.waitForFunction(() => document.querySelector("#toastText").textContent.includes("已导入"));
 

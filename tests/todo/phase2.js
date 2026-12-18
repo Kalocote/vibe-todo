@@ -269,6 +269,7 @@ const server = http.createServer((req, res) => {
     const input = await page.$("#importFile");
     await input.uploadFile(file);
     await page.waitForFunction(() => !document.querySelector("#modal").hidden, { timeout: 5000 });
+    await page.click('#modalChoices input[value="replace"]');
     await page.click("#modalOk");
     await page.waitForFunction(count => {
       const raw = localStorage.getItem("vibe-todo-tasks");

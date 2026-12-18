@@ -129,7 +129,8 @@
         });
     }
 
-    // 智能视图：逾期 / 今天 / 未来 7 天，三档互不重叠，只看未完成且有到期日的任务
+    // 智能视图：逾期 / 今天 / 本周（自然周，周一到周日），只看未完成且有到期日的任务
+    // 今天和本周可以重叠：本周包含今天，也可能包含本周内更早到期的任务
     function smartViewMatch(task, view, today) {
         if (view === "all") return true;
         if (!task || task.done) return false;
@@ -141,9 +142,13 @@
         if (view === "overdue") return due < base;
         if (view === "today") return due === base;
         if (view === "week") {
-            const end = parseDateString(base);
-            end.setDate(end.getDate() + 7);
-            return due > base && due <= formatDate(end);
+            const monday = parseDateString(base);
+            // 周日 getDay() 为 0，换算成"距离周一的天数"时按 7 处理
+            const daysFromMonday = (monday.getDay() + 6) % 7;
+            monday.setDate(monday.getDate() - daysFromMonday);
+            const sunday = new Date(monday);
+            sunday.setDate(monday.getDate() + 6);
+            return due >= formatDate(monday) && due <= formatDate(sunday);
         }
         return false;
     }

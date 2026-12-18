@@ -79,6 +79,19 @@ const date = offset => {
   await page.reload({ waitUntil: "load" });
   await page.screenshot({ path: path.join(OUT, "todo-short.png"), fullPage: true });
 
+  // 导入弹窗：默认合并 + 替换警示的视觉基准
+  await page.setViewport({ width: 1200, height: 800, deviceScaleFactor: 2 });
+  await page.reload({ waitUntil: "load" });
+  await page.evaluate(() => {
+    const payload = {
+      format: "vibe-portfolio", version: 2, folders: [],
+      tasks: [{ text: "示例导入任务", done: false, priority: "medium" }],
+    };
+    window.importTasks(new File([JSON.stringify(payload)], "example.json", { type: "application/json" }));
+  });
+  await page.waitForFunction(() => !document.querySelector("#modal").hidden);
+  await page.screenshot({ path: path.join(OUT, "todo-import-modal.png") });
+
   // 其他页面的深色首屏：确认主题脚本提前后没有改变页面外观
   await page.setViewport({ width: 1200, height: 800, deviceScaleFactor: 2 });
   for (const name of ["home", "index", "report"]) {

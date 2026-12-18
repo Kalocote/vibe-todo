@@ -281,6 +281,8 @@ async function main() {
     };
     window.importTasks(new File([JSON.stringify(payload)], "tasks.json", { type: "application/json" }));
   });
+  await waitModal();
+  await page.click('#modalChoices input[value="replace"]');
   await confirmModal();
   await page.waitForFunction(() =>
     document.querySelector("#toastText").textContent.includes("已导入"));

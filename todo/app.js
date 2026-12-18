@@ -526,7 +526,7 @@ function fillModalChoices(choices, selected) {
         name.className = "setting-name";
         name.textContent = item.name;
         const desc = document.createElement("span");
-        desc.className = "setting-desc";
+        desc.className = item.warning ? "setting-desc setting-desc-warning" : "setting-desc";
         desc.textContent = item.desc || "";
         copy.append(name, desc);
 
@@ -793,12 +793,13 @@ function askConfirm(title, message, okText) {
     });
 }
 
-function askChoice(title, message, choices, okText) {
+function askChoice(title, message, choices, okText, value) {
     return openModal({
         title: title,
         message: message,
         choices: choices,
         okText: okText || "确定",
+        value: value,
     });
 }
 
@@ -1995,10 +1996,20 @@ function importTasks(file) {
                 "导入任务",
                 `文件里有 ${imported.length} 项任务，当前有 ${previousCount} 项。请选择导入方式，任务列表会一起导入。`,
                 [
-                    { value: "replace", name: "替换当前任务", desc: `清空当前 ${previousCount} 项，只保留文件中的任务` },
-                    { value: "merge", name: "合并到当前任务", desc: `保留当前任务，追加文件中的 ${imported.length} 项` },
+                    {
+                        value: "replace",
+                        name: "替换当前任务",
+                        desc: `注意：会清空当前 ${previousCount} 项，仅在 8 秒内可撤销；想保留请选合并`,
+                        warning: true,
+                    },
+                    {
+                        value: "merge",
+                        name: "合并到当前任务",
+                        desc: `保留当前任务，追加文件中的 ${imported.length} 项（推荐）`,
+                    },
                 ],
-                "开始导入"
+                "开始导入",
+                "merge"
             );
             if (!mode) return;
 

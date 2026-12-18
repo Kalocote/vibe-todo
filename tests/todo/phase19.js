@@ -83,6 +83,7 @@ const server = http.createServer((req, res) => {
       values: radios.map(r => r.value),
       labels: radios.map(r => r.closest("label").textContent),
       checked: radios.filter(r => r.checked).map(r => r.value),
+      focused: document.activeElement && document.activeElement.value,
     };
   });
   check("导入弹窗提供合并/替换两种选择",
@@ -92,11 +93,15 @@ const server = http.createServer((req, res) => {
     choicePanel.role === "radiogroup" &&
     choicePanel.labels.every(t => t.includes("当前") || t.includes("文件中的任务")),
     JSON.stringify(choicePanel.labels));
-  check("默认保持原来的替换行为", choicePanel.checked.join(",") === "replace",
-    JSON.stringify(choicePanel.checked));
+  check("导入默认改为合并，焦点也落在合并选项",
+    choicePanel.checked.join(",") === "merge" && choicePanel.focused === "merge",
+    JSON.stringify({ checked: choicePanel.checked, focused: choicePanel.focused }));
+  check("替换选项写明清空风险与撤销时限",
+    choicePanel.labels[0].includes("注意") && choicePanel.labels[0].includes("清空") &&
+    choicePanel.labels[0].includes("8 秒"),
+    JSON.stringify(choicePanel.labels[0]));
 
-  const mergeRadio = await page.$('#modalChoices input[value="merge"]');
-  if (mergeRadio) await mergeRadio.click();
+  // 直接确认，验证默认选择就是合并
   await page.click("#modalOk");
   const mergeToast = await waitForToast("已合并导入");
   const merged = await storedTexts();
@@ -111,6 +116,8 @@ const server = http.createServer((req, res) => {
 
   await startImport();
   await page.waitForFunction(() => !document.querySelector("#modal").hidden, { timeout: 5000 });
+  const replaceRadio = await page.$('#modalChoices input[value="replace"]');
+  if (replaceRadio) await replaceRadio.click();
   await page.click("#modalOk");
   await waitForToast("已导入");
   const replaced = await storedTexts();

@@ -58,6 +58,7 @@ const server = http.createServer((req, res) => {
     window.importTasks(new File([JSON.stringify(payload)], "import.json", { type: "application/json" }));
   });
   await page.waitForFunction(() => !document.querySelector("#modal").hidden, { timeout: 5000 });
+  await page.click('#modalChoices input[value="replace"]');
   const confirmMessage = await page.$eval("#modalMessage", el => el.textContent);
   check("导入确认：说明文件中的任务数和当前任务数",
     confirmMessage.includes("文件里有 1 项任务") && confirmMessage.includes("当前有 2 项"), confirmMessage);
