@@ -368,15 +368,16 @@ function reorderTask(draggedId, targetId, after) {
     if (draggedId === targetId) return;
 
     const switched = sortMode !== "manual";
-    if (switched) {
-        freezeManualOrder();
-        sortMode = "manual";
-    }
-
     const visible = visibleTasks();
     const ids = visible.map(t => t.id).filter(id => id !== draggedId);
     const targetIndex = ids.indexOf(targetId);
     if (targetIndex === -1) return;
+
+    // 只有真正重排成功才切换手动模式，避免无效拖拽留下半成品状态
+    if (switched) {
+        freezeManualOrder();
+        sortMode = "manual";
+    }
 
     ids.splice(after ? targetIndex + 1 : targetIndex, 0, draggedId);
 
