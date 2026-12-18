@@ -42,10 +42,10 @@ const modalOk = document.querySelector("#modalOk");
 const STORAGE_KEY = "vibe-todo-tasks";
 const FOLDERS_KEY = "vibe-todo-folders";
 const SORT_KEY = "vibe-todo-sort";
-const PRIORITY_LABEL = { high: "高", medium: "中", low: "低" };
-const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
-const REPEAT_LABEL = { none: "", daily: "每天", weekly: "每周", monthly: "每月" };
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const PRIORITY_LABEL = window.TodoLogic.PRIORITY_LABEL;
+const PRIORITY_RANK = window.TodoLogic.PRIORITY_RANK;
+const REPEAT_LABEL = window.TodoLogic.REPEAT_LABEL;
+const DATE_PATTERN = window.TodoLogic.DATE_PATTERN;
 const MAX_TEXT_LENGTH = 200;
 
 let currentFilter = "all";
@@ -453,10 +453,26 @@ function scheduleToastHide(delay) {
 
 function pauseToast() {
     clearTimeout(toastTimer);
+    toastTimer = null;
+    if (undoState && undoState.timer) {
+        clearTimeout(undoState.timer);
+        undoState.timer = null;
+        undoState.remaining = Math.max(0, undoState.deadline - Date.now());
+    }
 }
 
 function resumeToast() {
-    if (!toast.hidden) scheduleToastHide(3000);
+    if (toast.hidden) return;
+    if (undoState) {
+        const delay = typeof undoState.remaining === "number" ? undoState.remaining : 3000;
+        undoState.deadline = Date.now() + delay;
+        undoState.timer = setTimeout(function () {
+            undoState = null;
+            hideToast();
+        }, delay);
+        return;
+    }
+    scheduleToastHide(3000);
 }
 
 toast.addEventListener("mouseenter", pauseToast);
@@ -474,6 +490,8 @@ function showToast(text, actionLabel, action) {
         toastAction.textContent = actionLabel;
         toastAction.onclick = action;
     } else {
+        // 普通提示不应继承上一次的撤销状态
+        clearUndoState();
         toastAction.hidden = true;
         toastAction.onclick = null;
     }
@@ -481,7 +499,7 @@ function showToast(text, actionLabel, action) {
     toast.hidden = false;
     // 提示出现前再量一次添加区，避免内容变长/变短后位置不准
     syncAddPanelHeight();
-    scheduleToastHide();
+    if (!undoState) scheduleToastHide();
 }
 
 function hideToast() {
@@ -489,6 +507,7 @@ function hideToast() {
     toastAction.hidden = true;
     toastAction.onclick = null;
     clearTimeout(toastTimer);
+    toastTimer = null;
 }
 
 let modalResolve = null;
@@ -815,8 +834,13 @@ settingDark.addEventListener("change", function () {
 });
 
 // 撤销：直接恢复操作前的完整状态，避免只补回任务导致顺序/筛选异常
+function clearUndoState() {
+    if (undoState && undoState.timer) clearTimeout(undoState.timer);
+    undoState = null;
+}
+
 function offerUndo(snapshot, message, options) {
-    if (undoState) clearTimeout(undoState.timer);
+    clearUndoState();
 
     const settings = options || {};
     const duration = typeof settings.duration === "number" ? settings.duration : 5000;
@@ -824,17 +848,15 @@ function offerUndo(snapshot, message, options) {
 
     undoState = {
         snapshot: snapshot,
-        timer: setTimeout(function () {
-            undoState = null;
-            hideToast();
-        }, duration),
+        remaining: duration,
+        deadline: Date.now() + duration,
+        timer: null,
     };
 
     showToast(message, actionLabel, function () {
         if (!undoState) return;
-        clearTimeout(undoState.timer);
         const saved = undoState.snapshot;
-        undoState = null;
+        clearUndoState();
 
         tasks = saved.tasks.map(t => ({ ...t }));
         folders = saved.folders.map(f => ({ ...f }));
@@ -861,6 +883,11 @@ function offerUndo(snapshot, message, options) {
         render();
         hideToast();
     });
+
+    undoState.timer = setTimeout(function () {
+        clearUndoState();
+        hideToast();
+    }, duration);
 }
 
 function snapshotState() {
@@ -2049,6 +2076,9 @@ function syncFromStorage() {
         editingId = null;
         editDraft = null;
     }
+
+    // 别的标签页已经改了数据，当前页面的撤销快照不再安全
+    clearUndoState();
 
     ensureValidCurrentFolder();
     updateSortSelect();
