@@ -484,6 +484,12 @@ toast.addEventListener("focusout", function (event) {
 });
 
 function showToast(text, actionLabel, action) {
+    // 新提示接管时先取消上一条普通提示的隐藏定时器
+    // 否则它会在撤销提示刚出现后跑掉，把还能用的撤销按钮提前摘掉
+    if (toastTimer !== null) {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+    }
     toastText.textContent = text;
 
     if (actionLabel) {
