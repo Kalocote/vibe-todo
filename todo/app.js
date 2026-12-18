@@ -1817,8 +1817,10 @@ for (const btn of smartBtns) {
 
 sortModeSelect.addEventListener("change", function () {
     if (sortModeSelect.value === "manual") {
-        // 第一次切到手动时，先固定当前看到的顺序
+        // 第一次切到手动时，先固定当前看到的顺序，并立刻落盘
+        // 否则 sortMode 持久化了、order 没持久化，刷新后会回退到旧顺序
         freezeManualOrder();
+        saveTasks();
     }
     sortMode = sortModeSelect.value === "manual" ? "manual" : "auto";
     saveSortMode();
