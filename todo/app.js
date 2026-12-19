@@ -42,6 +42,7 @@ const modalOk = document.querySelector("#modalOk");
 const STORAGE_KEY = "vibe-todo-tasks";
 const FOLDERS_KEY = "vibe-todo-folders";
 const SORT_KEY = "vibe-todo-sort";
+const THEME_KEY = "vibe-theme";
 const PRIORITY_LABEL = window.TodoLogic.PRIORITY_LABEL;
 const PRIORITY_RANK = window.TodoLogic.PRIORITY_RANK;
 const REPEAT_LABEL = window.TodoLogic.REPEAT_LABEL;
@@ -147,6 +148,14 @@ function loadFolders(issues) {
 
 let folders = loadFolders(startupIssues);
 let tasks = loadTasks(startupIssues);
+
+// 存储可能被手工改成重复 id：读档就去重并落盘，避免 render 复用同一行产生幽灵任务
+function dedupeLoadedTasks() {
+    const before = tasks.map(task => task.id);
+    ensureUniqueIds(tasks);
+    if (tasks.some((task, index) => task.id !== before[index])) saveTasks();
+}
+dedupeLoadedTasks();
 
 // 文件夹被删掉后，残留的归属统一回到"未分类"
 for (const task of tasks) {
@@ -1979,8 +1988,12 @@ function ensureUniqueIds(items, occupiedIds) {
             if (task.seriesId === originalId) task.seriesId = task.id;
             if (task.generatedFrom === originalId) task.generatedFrom = task.id;
         }
-        if (task.seriesId && renames.has(task.seriesId)) task.seriesId = renames.get(task.seriesId);
-        if (task.generatedFrom && renames.has(task.generatedFrom)) {
+        // 自己的旧 id 是“自引用”，保留原任务时不能把它改成重复副本的新 id
+        if (task.seriesId && task.seriesId !== originalId && renames.has(task.seriesId)) {
+            task.seriesId = renames.get(task.seriesId);
+        }
+        if (task.generatedFrom && task.generatedFrom !== originalId &&
+            renames.has(task.generatedFrom)) {
             task.generatedFrom = renames.get(task.generatedFrom);
         }
     }
@@ -2116,6 +2129,7 @@ function syncFromStorage() {
     const issues = {};
     folders = loadFolders(issues);
     tasks = loadTasks(issues);
+    dedupeLoadedTasks();
     for (const task of tasks) {
         if (task.folderId !== "" && !folders.some(f => f.id === task.folderId)) {
             task.folderId = "";
@@ -2140,6 +2154,10 @@ function syncFromStorage() {
 }
 
 window.addEventListener("storage", function (event) {
+    // theme.js 负责页面主题；这里只同步已打开的设置弹窗，避免写回过期状态
+    if (event.key === THEME_KEY || event.key === null) {
+        settingDark.checked = event.newValue === "dark";
+    }
     if (event.key === STORAGE_KEY || event.key === FOLDERS_KEY || event.key === null) {
         syncFromStorage();
     } else if (event.key === SORT_KEY) {
