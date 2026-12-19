@@ -55,7 +55,7 @@ let sortMode = window.VibeStore.get(SORT_KEY) === "manual" ? "manual" : "auto";
 let draggedTaskId = null;
 let editingId = null;
 let editDraft = null;
-let brokenData = false;
+const startupIssues = {};
 let undoState = null;
 let toastTimer = null;
 let searchTimer = null;
@@ -66,6 +66,13 @@ window.VibeStore.onProblem(function (info) {
         ? "保存失败：浏览器存储空间已满，本次改动只保留在当前页面"
         : "保存失败：浏览器存储不可用，本次改动只保留在当前页面");
 });
+
+function issueMessage(issues, prefix) {
+    const found = [issues.tasks, issues.folders].filter(Boolean);
+    if (found.length === 0) return "";
+    const backupFailed = found.some(item => !item.backedUp);
+    return prefix + (backupFailed ? "本地数据损坏，且备份失败" : "本地数据损坏，已备份原数据");
+}
 
 // 输入法还在选词时，回车/Esc 不应该触发页面操作
 function isComposing(event) {
@@ -100,7 +107,7 @@ function normalizeFolder(raw) {
     };
 }
 
-function loadTasks() {
+function loadTasks(issues) {
     const saved = window.VibeStore.get(STORAGE_KEY);
     if (saved === null) return [];
 
@@ -111,13 +118,13 @@ function loadTasks() {
     } catch (error) {
         // 数据坏了也不能白屏：先备份原文，再从空列表开始
         console.warn("本地任务数据损坏：", error);
-        window.VibeStore.set(STORAGE_KEY + "-broken", saved);
-        brokenData = true;
+        const backedUp = window.VibeStore.set(STORAGE_KEY + "-broken", saved);
+        if (issues) issues.tasks = { backedUp: backedUp };
         return [];
     }
 }
 
-function loadFolders() {
+function loadFolders(issues) {
     const saved = window.VibeStore.get(FOLDERS_KEY);
     if (saved === null) return [];
 
@@ -132,13 +139,14 @@ function loadFolders() {
         });
     } catch (error) {
         console.warn("本地文件夹数据损坏：", error);
-        window.VibeStore.set(FOLDERS_KEY + "-broken", saved);
+        const backedUp = window.VibeStore.set(FOLDERS_KEY + "-broken", saved);
+        if (issues) issues.folders = { backedUp: backedUp };
         return [];
     }
 }
 
-let folders = loadFolders();
-let tasks = loadTasks();
+let folders = loadFolders(startupIssues);
+let tasks = loadTasks(startupIssues);
 
 // 文件夹被删掉后，残留的归属统一回到"未分类"
 for (const task of tasks) {
@@ -2105,8 +2113,9 @@ backToFolders.addEventListener("click", function () {
 
 // 其他标签页改动了数据时，同步到当前页面
 function syncFromStorage() {
-    folders = loadFolders();
-    tasks = loadTasks();
+    const issues = {};
+    folders = loadFolders(issues);
+    tasks = loadTasks(issues);
     for (const task of tasks) {
         if (task.folderId !== "" && !folders.some(f => f.id === task.folderId)) {
             task.folderId = "";
@@ -2127,7 +2136,7 @@ function syncFromStorage() {
     updateSortSelect();
     renderFolders();
     render();
-    showToast("已同步其他标签页的改动");
+    showToast(issueMessage(issues, "同步失败：") || "已同步其他标签页的改动");
 }
 
 window.addEventListener("storage", function (event) {
@@ -2149,6 +2158,7 @@ render();
 
 if (!window.VibeStore.available) {
     showToast("浏览器存储不可用，改动只保留在当前页面");
-} else if (brokenData) {
-    showToast("本地任务数据损坏，已备份原数据");
+} else {
+    const message = issueMessage(startupIssues, "");
+    if (message) showToast(message);
 }
