@@ -7,13 +7,18 @@ const ROOT = path.resolve(__dirname, "../..");
 const results = [];
 function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra }); }
 
-const pages = ["home.html", "index.html", "report.html"];
+const pages = ["home.html", "intro.html", "report.html"];
+
+function readHtml(file) {
+  const full = path.join(ROOT, file);
+  return fs.existsSync(full) ? fs.readFileSync(full, "utf8") : "";
+}
 
 // ---------- 25. 其他页面也要深色首屏不闪白 ----------
 // 静态检查：主题脚本必须在 <head> 里，并且排在样式表前面。
 // 浏览器按文档顺序解析，脚本在样式前执行，深色类才会先于浅色样式生效。
 for (const file of pages) {
-  const html = fs.readFileSync(path.join(ROOT, file), "utf8");
+  const html = readHtml(file);
   const headEnd = html.indexOf("</head>");
   const head = html.slice(0, headEnd);
   const scriptIndex = head.indexOf('src="theme.js"');
@@ -26,9 +31,16 @@ for (const file of pages) {
     `script=${scriptIndex} css=${cssIndex}`);
 }
 
+const indexHtml = readHtml("index.html");
+const redirectsHome = /http-equiv=["']refresh["'][^>]*url=home\.html/i.test(indexHtml) ||
+  /location\.(?:replace|href)\s*=\s*["']home\.html["']/.test(indexHtml);
+check("index.html 跳回导航首页 home.html", redirectsHome,
+  indexHtml.replace(/\s+/g, " ").slice(0, 200));
+
 const server = http.createServer((req, res) => {
   const urlPath = decodeURIComponent(req.url.split("?")[0]);
-  const file = path.join(ROOT, urlPath === "/" ? "home.html" : urlPath);
+  // 真实 Pages 根路径读的是 index.html，不能再映射成 home.html 掩盖差异
+  const file = path.join(ROOT, urlPath === "/" ? "index.html" : urlPath);
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); res.end("not found"); return; }
     const type = file.endsWith(".html") ? "text/html; charset=utf-8"
@@ -61,7 +73,7 @@ const server = http.createServer((req, res) => {
     const firstPaint = await page.evaluate(() => ({
       htmlDark: document.documentElement.classList.contains("dark"),
       bodyDark: document.body.classList.contains("dark"),
-      button: document.querySelector("#themeBtn").textContent,
+      button: document.querySelector("#themeBtn") ? document.querySelector("#themeBtn").textContent : "",
       colorScheme: getComputedStyle(document.documentElement).colorScheme,
       stored: localStorage.getItem("vibe-theme"),
     }));
@@ -70,25 +82,27 @@ const server = http.createServer((req, res) => {
     check(`${file}：深色首屏按钮文案是浅色`, firstPaint.button === "浅色", firstPaint.button);
     check(`${file}：深色首屏原生控件也是深色`, firstPaint.colorScheme === "dark", firstPaint.colorScheme);
 
-    await page.click("#themeBtn");
+    const themeBtn = await page.$("#themeBtn");
+    if (themeBtn) await themeBtn.click();
     const toggled = await page.evaluate(() => ({
       htmlDark: document.documentElement.classList.contains("dark"),
       bodyDark: document.body.classList.contains("dark"),
-      button: document.querySelector("#themeBtn").textContent,
+      button: document.querySelector("#themeBtn") ? document.querySelector("#themeBtn").textContent : "",
       stored: localStorage.getItem("vibe-theme"),
     }));
     check(`${file}：按钮能切回浅色并保存`,
       !toggled.htmlDark && !toggled.bodyDark && toggled.button === "深色" && toggled.stored === "light",
       JSON.stringify(toggled));
 
-    if (file === "index.html") {
-      await page.click("#bgBtn");
+    if (file === "intro.html") {
+      const bgBtn = await page.$("#bgBtn");
+      if (bgBtn) await bgBtn.click();
       const synced = await page.evaluate(() => ({
         htmlDark: document.documentElement.classList.contains("dark"),
         stored: localStorage.getItem("vibe-theme"),
-        button: document.querySelector("#themeBtn").textContent,
+        button: document.querySelector("#themeBtn") ? document.querySelector("#themeBtn").textContent : "",
       }));
-      check("index.html：切换背景按钮仍和顶栏主题同步",
+      check("intro.html：切换背景按钮仍和顶栏主题同步",
         synced.htmlDark === true && synced.stored === "dark" && synced.button === "浅色",
         JSON.stringify(synced));
     }
@@ -108,6 +122,26 @@ const server = http.createServer((req, res) => {
   }));
   check("主题设置跨页面生效", shared.htmlDark === true && shared.saved === "dark", JSON.stringify(shared));
   await nextPage.close();
+
+  // 站点根路径：真实 Pages 会读 index.html，最终应落到导航首页
+  const rootPage = await browser.newPage();
+  await rootPage.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+  try {
+    await rootPage.waitForFunction(() => location.pathname.endsWith("/home.html"), { timeout: 5000 });
+  } catch (error) {
+    // 让下面的断言输出实际落点
+  }
+  const rootState = await rootPage.evaluate(() => ({
+    path: location.pathname,
+    title: document.title,
+    hasTodoLink: [...document.querySelectorAll("a")].some(a => a.getAttribute("href") === "todo.html"),
+    hasIntroLink: [...document.querySelectorAll("a")].some(a => a.getAttribute("href") === "intro.html"),
+  }));
+  check("根路径跳到 home.html 并展示作品导航",
+    rootState.path === "/home.html" && rootState.title === "我的小作品" &&
+    rootState.hasTodoLink && rootState.hasIntroLink,
+    JSON.stringify(rootState));
+  await rootPage.close();
 
   await browser.close();
   server.close();

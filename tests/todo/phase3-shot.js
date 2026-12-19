@@ -94,7 +94,7 @@ const date = offset => {
 
   // 其他页面的深色首屏：确认主题脚本提前后没有改变页面外观
   await page.setViewport({ width: 1200, height: 800, deviceScaleFactor: 2 });
-  for (const name of ["home", "index", "report"]) {
+  for (const name of ["home", "intro", "report"]) {
     await page.goto(`http://127.0.0.1:${port}/${name}.html`, { waitUntil: "load" });
     await page.evaluate(() => localStorage.setItem("vibe-theme", "dark"));
     await page.reload({ waitUntil: "load" });
