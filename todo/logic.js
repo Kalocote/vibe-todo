@@ -23,13 +23,23 @@
 
     function parseDateString(str) {
         const parts = str.split("-").map(Number);
-        return new Date(parts[0], parts[1] - 1, parts[2]);
+        // Date 构造函数会把 0-99 年当成 1900-1999；必须用 setFullYear 才能按字面年份解析
+        const date = new Date(0, parts[1] - 1, parts[2]);
+        date.setFullYear(parts[0], parts[1] - 1, parts[2]);
+        return date;
     }
 
     function formatDate(date) {
+        const year = String(date.getFullYear()).padStart(4, "0");
         const month = String(date.getMonth() + 1).padStart(2, "0");
         const day = String(date.getDate()).padStart(2, "0");
-        return `${date.getFullYear()}-${month}-${day}`;
+        return `${year}-${month}-${day}`;
+    }
+
+    // 形状合法还不够：像 2026-02-30 这种日期会被 Date 静默归一到 3 月 2 日
+    function isValidDateString(str) {
+        return typeof str === "string" && DATE_PATTERN.test(str) &&
+            formatDate(parseDateString(str)) === str;
     }
 
     function todayString(date) {
@@ -64,7 +74,7 @@
             text: text,
             done: raw.done === true,
             priority: priority,
-            due: typeof raw.due === "string" && DATE_PATTERN.test(raw.due) ? raw.due : "",
+            due: isValidDateString(raw.due) ? raw.due : "",
             repeat: repeat,
             seriesId: typeof raw.seriesId === "string" && raw.seriesId !== "" ? raw.seriesId : id,
             folderId: typeof raw.folderId === "string" ? raw.folderId : "",
@@ -136,7 +146,7 @@
         if (!task || task.done) return false;
 
         const due = typeof task.due === "string" ? task.due : "";
-        if (!DATE_PATTERN.test(due)) return false;
+        if (!isValidDateString(due)) return false;
 
         const base = today || todayString();
         if (view === "overdue") return due < base;

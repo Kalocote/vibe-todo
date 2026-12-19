@@ -68,6 +68,25 @@ check("CSS：重复的 .add-row flex-wrap 只保留一处", addRowWrap.length ==
   const badAnchor = logic.normalizeTask({ text: "坏锚点", anchorDay: 99 }, { newId: idGenerator });
   check("normalizeTask：越界锚点丢弃", badAnchor.anchorDay === null, String(badAnchor.anchorDay));
 
+  const impossibleDay = logic.normalizeTask(
+    { text: "假任务", due: "2026-02-30" }, { newId: idGenerator });
+  check("normalizeTask：丢弃日历上不存在的日期",
+    impossibleDay.due === "", JSON.stringify(impossibleDay));
+
+  const impossibleMonth = logic.normalizeTask(
+    { text: "假任务", due: "2026-00-10" }, { newId: idGenerator });
+  check("normalizeTask：丢弃月份为 00 的日期",
+    impossibleMonth.due === "", JSON.stringify(impossibleMonth));
+
+  const twoDigitYear = logic.parseDateString("0099-01-01");
+  check("parseDateString：四位年份里的 0099 按公元 99 年解析",
+    twoDigitYear.getFullYear() === 99, String(twoDigitYear.getFullYear()));
+
+  const yearRollOver = logic.nextDueInfo(
+    { due: "0099-12-31", repeat: "daily", anchorDay: null }, "0099-12-31");
+  check("nextDueInfo：跨 99 到 100 年时补足四位年份",
+    yearRollOver.due === "0100-01-01", JSON.stringify(yearRollOver));
+
   const today = "2026-12-13";
   const dailyFuture = logic.nextDueInfo({ due: "2026-12-20", repeat: "daily" }, today);
   check("nextDueInfo：每日任务按原到期日 +1 天", dailyFuture.due === "2026-12-21", dailyFuture.due);
