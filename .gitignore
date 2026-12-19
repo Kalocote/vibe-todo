@@ -5,7 +5,10 @@ node_modules/
 *.log
 *.log.*
 tmp
-测试下载/
+测试下载/*
+!测试下载/表格样例/
+测试下载/表格样例/*
+!测试下载/表格样例/.gitkeep
 .venv/
 表格统计报告.html
 搜索结果.html
