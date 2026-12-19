@@ -1948,11 +1948,33 @@ async function exportTasks() {
 
 exportBtn.addEventListener("click", exportTasks);
 
-function ensureUniqueIds(items) {
-    const seen = new Set();
+// 只给 items 里的任务改名；occupiedIds 是已经存在的 id，不参与重写引用。
+// 改名时同步修正自引用，避免重复导入时被误认成同一个重复系列。
+function ensureUniqueIds(items, occupiedIds) {
+    const seen = new Set(occupiedIds || []);
+    const originalIds = new Map();
+    const renames = new Map();
+
     for (const task of items) {
-        if (seen.has(task.id)) task.id = newId();
+        const originalId = task.id;
+        originalIds.set(task, originalId);
+        if (seen.has(originalId)) {
+            task.id = newId();
+            if (!renames.has(originalId)) renames.set(originalId, task.id);
+        }
         seen.add(task.id);
+    }
+
+    for (const task of items) {
+        const originalId = originalIds.get(task);
+        if (task.id !== originalId) {
+            if (task.seriesId === originalId) task.seriesId = task.id;
+            if (task.generatedFrom === originalId) task.generatedFrom = task.id;
+        }
+        if (task.seriesId && renames.has(task.seriesId)) task.seriesId = renames.get(task.seriesId);
+        if (task.generatedFrom && renames.has(task.generatedFrom)) {
+            task.generatedFrom = renames.get(task.generatedFrom);
+        }
     }
     return items;
 }
@@ -2027,10 +2049,11 @@ function importTasks(file) {
             if (mode === "merge") {
                 // order 才是手动排序的真实顺序，tasks 数组只是存放顺序，不能直接按数组下标重编号
                 const start = nextOrder();
-                tasks = ensureUniqueIds([
-                    ...tasks.map(task => ({ ...task })),
-                    ...imported.map((task, index) => ({ ...task, order: start + index })),
-                ]);
+                const existing = tasks.map(task => ({ ...task }));
+                const incoming = imported.map((task, index) => ({ ...task, order: start + index }));
+                // 只改写新导入任务；已有任务的 seriesId / generatedFrom 不能跟着动
+                ensureUniqueIds(incoming, existing.map(task => task.id));
+                tasks = [...existing, ...incoming];
             } else {
                 tasks = imported;
             }
