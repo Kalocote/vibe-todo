@@ -19,6 +19,21 @@ const yaml = fs.readFileSync(workflowPath, "utf8");
 check("CI 使用 google-chrome-stable 路径",
   yaml.includes("/usr/bin/google-chrome-stable"), "CHROME_PATH 应指向 ubuntu runner 自带的 Chrome");
 
+// 2b. phase9 现在会检查站点各个页面，CI 的 push/PR 触发路径也要跟着覆盖
+const pathBlocks = [...yaml.matchAll(/^ {4}paths:\n((?: {6}- .+\n?)+)/gm)].map(m => m[1]);
+const requiredPaths = [
+  "todo.html", "home.html", "index.html", "intro.html", "report.html",
+  "style.css", "theme.js", "storage.js", "todo/**", "tests/todo/**",
+];
+check("工作流里有两个 paths 清单（push 与 pull_request）",
+  pathBlocks.length === 2, String(pathBlocks.length));
+for (const block of pathBlocks) {
+  const missing = requiredPaths.filter(p =>
+    !block.includes(`- "${p}"`) && !block.includes(`- ${p}`));
+  check("CI paths 覆盖 phase9 检查的所有页面与待办文件",
+    missing.length === 0, missing.join(","));
+}
+
 // 3. 依赖桌面 hover/pointer 媒体特性的测试，要显式模拟桌面环境
 //    headless Chrome 在 CI 上不一定默认是 hover:hover + pointer:fine
 const needsDesktopMedia = ["design-details.js"];
