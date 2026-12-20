@@ -195,7 +195,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
 
     // 导入超长文本应被截断
     const longText = "长".repeat(800);
-    const importFile = path.join(os.tmpdir(), "vibe-todo-phase4-long.json");
+    const importFile = path.join(os.tmpdir(), "vibe-todo-storage-unavailable-long.json");
     fs.writeFileSync(importFile, JSON.stringify({ tasks: [{ text: longText }] }));
     const input = await page.$("#importFile");
     await input.uploadFile(importFile);

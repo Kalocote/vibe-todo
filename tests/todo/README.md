@@ -27,13 +27,15 @@ npm install
 npm test
 ```
 
-它会依次跑：
+它会依次跑 38 个套件，按用途分组：
 
-- `isolation.js`：检查目录隔离是否完整
-- `layout.js`、`features.js`、`mobile.js`、`improvements.js`
-- `drag.js`、`order.js`、`design-details.js`
-- `phase1.js` 到 `phase7.js`、`phase9.js` 到 `phase22.js`，以及 `phase25.js`、`phase26.js`、`phase27.js`
-- `ci.js`：CI 环境容易踩坑的检查（比如锁文件、桌面媒体特性模拟）
+- 目录与 CI：`isolation.js`、`ci-config.js`、`ci.js`
+- 布局与视觉：`layout.js`、`mobile.js`、`narrow-layout.js`、`design-details.js`、`viewport-contrast.js`、`contrast-colors.js`、`undo-colors.js`、`site-pages.js`
+- 交互与编辑：`features.js`、`improvements.js`、`edit-and-cancel.js`、`drag.js`、`drag-invalid.js`、`drag-order.js`、`order.js`、`order-sync.js`、`keyed-render.js`、`accessibility.js`、`modal-a11y.js`、`script-order.js`
+- 搜索与视图：`search-debounce.js`、`smart-view.js`、`counts-undo.js`、`toast-timers.js`
+- 数据与导入导出：`storage-unavailable.js`、`import-export.js`、`import-limits.js`、`import-default.js`、`import-undo.js`、`import-series-id.js`、`replace-folders.js`、`logic-and-css.js`、`corrupt-sync.js`、`duplicate-ids.js`、`theme-sync.js`
+
+全部套件共用一次 Chrome 启动和一个本地 server；单独跑某个套件时仍会自己启动。
 
 ## 只跑一个套件
 

@@ -68,7 +68,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   check("撤销按钮仍可点击，任务完整恢复",
     Boolean(undoButton) && restored.join(",") === "待删除任务", JSON.stringify(restored));
 
-  check("phase27：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
+  check("toast-timers：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
 
   await helpers.closeBrowser(browser);
   server.close();

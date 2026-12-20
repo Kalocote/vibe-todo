@@ -85,7 +85,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   check("弹窗打开时其他标签页切浅色，复选框跟着变",
     toLight.checked === false && toLight.dark === false, JSON.stringify(toLight));
 
-  check("phase37：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
+  check("theme-sync：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
 
   await helpers.closeBrowser(browser);
   server.close();

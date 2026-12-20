@@ -63,7 +63,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   check("无效拖拽后：原有任务 order 未被冻结修改",
     orders.a === 10 && orders.b === 5 && orders.c === 0, JSON.stringify(orders));
 
-  check("phase22：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
+  check("drag-invalid：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
 
   await helpers.closeBrowser(browser);
   server.close();

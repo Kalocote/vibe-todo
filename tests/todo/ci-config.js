@@ -22,7 +22,7 @@ check("工作流设置 CHROME_PATH", /CHROME_PATH/.test(yaml));
 check("工作流设置 PUPPETEER_ARGS（CI 需要 no-sandbox）", /PUPPETEER_ARGS/.test(yaml));
 
 // 浏览器启动已抽到 helpers.js；CI 传 --no-sandbox 只需在那里支持一次。
-// 字符串拼开写，避免 phase11 自己的源码被当成“浏览器套件”误判。
+// 字符串拼开写，避免 ci-config 自己的源码被当成“浏览器套件”误判。
 const launchCall = "helpers." + "launchBrowser";
 const launchApi = "puppeteer." + "launch";
 const helperRequire = 'require("./' + 'helpers.js")';

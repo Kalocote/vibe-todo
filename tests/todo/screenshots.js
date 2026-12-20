@@ -83,7 +83,7 @@ const date = offset => {
     await page.screenshot({ path: path.join(OUT, `${name}-dark.png`) });
   }
 
-  console.log("phase3 截图完成");
+  console.log("预览截图完成");
   await helpers.closeBrowser(browser);
   server.close();
 })();

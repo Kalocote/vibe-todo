@@ -5,7 +5,7 @@
     "scripts": {
         "test": "node run-all.js",
         "test:one": "node",
-        "shot": "node phase3-shot.js"
+        "shot": "node screenshots.js"
     },
     "dependencies": {
         "puppeteer-core": "24.43.1"

@@ -65,7 +65,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     original && generated.length === 1 && generated[0].text === "假重复任务",
     JSON.stringify(generated));
 
-  check("phase33：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
+  check("import-series-id：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
 
   await helpers.closeBrowser(browser);
   server.close();

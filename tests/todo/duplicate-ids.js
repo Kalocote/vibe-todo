@@ -81,7 +81,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     new Set(afterSync.ids).size === 2 && new Set(afterSync.rows).size === 2,
     JSON.stringify(afterSync));
 
-  check("phase36：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
+  check("duplicate-ids：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
 
   await helpers.closeBrowser(browser);
   server.close();

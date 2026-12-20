@@ -149,7 +149,7 @@ const appCode = fs.readFileSync(path.join(ROOT, "todo/app.js"), "utf8");
     appCode.includes("window.TodoLogic.DATE_PATTERN"),
     "应通过 window.TodoLogic 使用常量");
 
-  check("phase21：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
+  check("counts-undo：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
 
   await helpers.closeBrowser(browser);
   server.close();

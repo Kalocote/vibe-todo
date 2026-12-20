@@ -50,7 +50,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   check("损坏数据不会留下幽灵任务",
     synced.ids.length === 0, JSON.stringify(synced.ids));
 
-  check("phase35：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
+  check("corrupt-sync：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
 
   await helpers.closeBrowser(browser);
   server.close();

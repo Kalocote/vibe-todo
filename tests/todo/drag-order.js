@@ -81,7 +81,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     undoneOrders.a === beforeOrders.a && undoneOrders.b === beforeOrders.b && undoneOrders.c === beforeOrders.c,
     JSON.stringify({ undone, orders: undoneOrders }));
 
-  check("phase25：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
+  check("drag-order：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
 
   await helpers.closeBrowser(browser);
   server.close();

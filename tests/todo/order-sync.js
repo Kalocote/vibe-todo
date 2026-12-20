@@ -79,7 +79,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   const otherRows = await uiIds(other);
   check("另一标签页同步后顺序也是 b,c,a", otherRows.join(",") === "b,c,a", JSON.stringify(otherRows));
 
-  check("phase26：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
+  check("order-sync：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
 
   await other.close();
   await helpers.closeBrowser(browser);

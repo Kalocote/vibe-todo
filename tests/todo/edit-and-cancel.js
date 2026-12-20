@@ -18,8 +18,8 @@ function dateOffset(days) {
 const today = dateOffset(0);
 const tomorrow = dateOffset(1);
 
-const importFileA = path.join(__dirname, "phase2-import-a.json");
-const importFileB = path.join(__dirname, "phase2-import-b.json");
+const importFileA = path.join(__dirname, "edit-and-cancel-a.json");
+const importFileB = path.join(__dirname, "edit-and-cancel-b.json");
 fs.writeFileSync(importFileA, JSON.stringify({
   tasks: [
     { text: "导入任务一", priority: "medium" },
