@@ -2066,8 +2066,8 @@ function importTasks(file) {
 
             // 两种模式都先留快照，导入后可以整体撤销
             const snapshot = snapshotState();
-            folders = nextFolders;
             if (mode === "merge") {
+                folders = nextFolders;
                 // order 才是手动排序的真实顺序，tasks 数组只是存放顺序，不能直接按数组下标重编号
                 const start = nextOrder();
                 const existing = tasks.map(task => ({ ...task }));
@@ -2076,6 +2076,8 @@ function importTasks(file) {
                 ensureUniqueIds(incoming, existing.map(task => task.id));
                 tasks = [...existing, ...incoming];
             } else {
+                // 替换要连文件夹一起替换，否则任务换了、侧栏还留着旧文件夹
+                folders = incomingFolders;
                 tasks = imported;
             }
             clearTransientState();

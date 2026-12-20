@@ -232,7 +232,8 @@ const server = http.createServer((req, res) => {
       };
     });
     check("导入后换成新任务", imported.texts.join(",") === "导入任务", JSON.stringify(imported.texts));
-    check("导入后任务列表合并", imported.folderIds.includes("f-new") && imported.folderIds.includes("f-old"),
+    check("替换导入后文件夹也换成文件中的",
+      imported.folderIds.length === 1 && imported.folderIds[0] === "f-new",
       JSON.stringify(imported.folderIds));
     check("导入完成后设置面板回来", imported.modalOpen && imported.title === "设置", JSON.stringify(imported));
     check("导入完成后焦点回到导入按钮", imported.active === "importBtn", imported.active);
