@@ -21,22 +21,28 @@ check("工作流指定 tests/todo 目录", /tests\/todo/.test(yaml));
 check("工作流设置 CHROME_PATH", /CHROME_PATH/.test(yaml));
 check("工作流设置 PUPPETEER_ARGS（CI 需要 no-sandbox）", /PUPPETEER_ARGS/.test(yaml));
 
-// 所有会启动浏览器的测试，都要支持 PUPPETEER_ARGS，
-// 这样 CI 可以传 --no-sandbox，本地不传也不影响。
+// 浏览器启动已抽到 helpers.js；CI 传 --no-sandbox 只需在那里支持一次。
+// 字符串拼开写，避免 phase11 自己的源码被当成“浏览器套件”误判。
+const launchCall = "helpers." + "launchBrowser";
+const launchApi = "puppeteer." + "launch";
+const helperRequire = 'require("./' + 'helpers.js")';
+
+const helperText = fs.readFileSync(path.join(__dirname, "helpers.js"), "utf8");
+check("helpers.js 支持 PUPPETEER_ARGS", helperText.includes("PUPPETEER_ARGS"));
+
 const browserTests = fs.readdirSync(__dirname)
-    .filter(name => name.endsWith(".js"))
+    .filter(name => name.endsWith(".js") && name !== "helpers.js")
     .filter(name => {
         const text = fs.readFileSync(path.join(__dirname, name), "utf8");
-        return text.includes("puppeteer.launch");
+        return text.includes(launchCall);
     });
-
-const missingArgs = browserTests.filter(name => {
-    const text = fs.readFileSync(path.join(__dirname, name), "utf8");
-    return !text.includes("PUPPETEER_ARGS");
-});
-check("启动浏览器的测试都支持 PUPPETEER_ARGS",
-    browserTests.length > 0 && missingArgs.length === 0,
-    missingArgs.length ? `缺少: ${missingArgs.join(", ")}` : `共 ${browserTests.length} 个`);
+check("浏览器测试统一走 helpers.js",
+    browserTests.length > 0 &&
+    browserTests.every(name => {
+        const text = fs.readFileSync(path.join(__dirname, name), "utf8");
+        return text.includes(helperRequire) && !text.includes(launchApi);
+    }),
+    `共 ${browserTests.length} 个`);
 
 const readme = fs.readFileSync(path.join(__dirname, "README.md"), "utf8");
 check("README 提到 GitHub Actions 自动测试", /GitHub Actions|CI/.test(readme));

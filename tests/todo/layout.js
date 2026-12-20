@@ -1,7 +1,6 @@
-const puppeteer = require("puppeteer-core");
-const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const helpers = require("./helpers.js");
 
 const ROOT = path.resolve(__dirname, "../..");
 const results = [];
@@ -10,28 +9,11 @@ function check(name, ok, extra) {
   results.push({ name, ok, extra });
 }
 
-const server = http.createServer((req, res) => {
-  const urlPath = decodeURIComponent(req.url.split("?")[0]);
-  const file = path.join(ROOT, urlPath === "/" ? "todo.html" : urlPath);
-  fs.readFile(file, (err, data) => {
-    if (err) { res.writeHead(404); res.end("not found"); return; }
-    const type = file.endsWith(".html") ? "text/html; charset=utf-8"
-      : file.endsWith(".css") ? "text/css; charset=utf-8"
-      : "application/javascript; charset=utf-8";
-    res.writeHead(200, { "Content-Type": type });
-    res.end(data);
-  });
-});
 
 (async () => {
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
-  const port = server.address().port;
+  const { server, port } = await helpers.startServer();
 
-  const browser = await puppeteer.launch({
-    executablePath: process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    headless: true,
-    args: process.env.PUPPETEER_ARGS ? process.env.PUPPETEER_ARGS.split(/\s+/).filter(Boolean) : [],
-  });
+  const browser = await helpers.launchBrowser();
   const page = await browser.newPage();
 
   const date = offset => {
@@ -684,7 +666,7 @@ const server = http.createServer((req, res) => {
   check("添加区各控件高度一致",
     new Set(addRow.heights).size === 1, addRow.heights.join(" / "));
 
-  await browser.close();
+  await helpers.closeBrowser(browser);
   server.close();
 
   for (const r of results) {

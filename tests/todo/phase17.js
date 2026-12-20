@@ -1,7 +1,6 @@
-const puppeteer = require("puppeteer-core");
-const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const helpers = require("./helpers.js");
 
 const ROOT = path.resolve(__dirname, "../..");
 const results = [];
@@ -9,27 +8,10 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
 
 const pageHtml = fs.readFileSync(path.join(ROOT, "todo/app.js"), "utf8");
 
-const server = http.createServer((req, res) => {
-  const urlPath = decodeURIComponent(req.url.split("?")[0]);
-  const file = path.join(ROOT, urlPath === "/" ? "todo.html" : urlPath);
-  fs.readFile(file, (err, data) => {
-    if (err) { res.writeHead(404); res.end("not found"); return; }
-    const type = file.endsWith(".html") ? "text/html; charset=utf-8"
-      : file.endsWith(".css") ? "text/css; charset=utf-8"
-      : "application/javascript; charset=utf-8";
-    res.writeHead(200, { "Content-Type": type });
-    res.end(data);
-  });
-});
 
 (async () => {
-  await new Promise(r => server.listen(0, "127.0.0.1", r));
-  const port = server.address().port;
-  const browser = await puppeteer.launch({
-    executablePath: process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    headless: true,
-    args: process.env.PUPPETEER_ARGS ? process.env.PUPPETEER_ARGS.split(/\s+/).filter(Boolean) : [],
-  });
+  const { server, port } = await helpers.startServer();
+  const browser = await helpers.launchBrowser();
   const page = await browser.newPage();
   const pageErrors = [];
   page.on("pageerror", e => pageErrors.push(e.message));
@@ -104,7 +86,7 @@ const server = http.createServer((req, res) => {
     /function renderEditRow\(task,\s*\w+\)/.test(pageHtml),
     "普通行和编辑行都要能复用已有 li");
 
-  await browser.close();
+  await helpers.closeBrowser(browser);
   server.close();
 
   const failed = results.filter(r => !r.ok);

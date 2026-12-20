@@ -1,7 +1,6 @@
-const puppeteer = require("puppeteer-core");
-const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const helpers = require("./helpers.js");
 
 const ROOT = path.resolve(__dirname, "../..");
 const results = [];
@@ -11,26 +10,9 @@ function check(name, condition, extra) {
 }
 
 async function main() {
-  const server = http.createServer((req, res) => {
-    const urlPath = decodeURIComponent(req.url.split("?")[0]);
-    const file = path.join(ROOT, urlPath === "/" ? "todo.html" : urlPath);
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404); res.end("not found"); return; }
-      const type = file.endsWith(".html") ? "text/html; charset=utf-8"
-        : file.endsWith(".css") ? "text/css; charset=utf-8"
-        : "application/javascript; charset=utf-8";
-      res.writeHead(200, { "Content-Type": type });
-      res.end(data);
-    });
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const port = server.address().port;
+  const { server, port } = await helpers.startServer();
 
-  const browser = await puppeteer.launch({
-    executablePath: process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    headless: true,
-    args: process.env.PUPPETEER_ARGS ? process.env.PUPPETEER_ARGS.split(/\s+/).filter(Boolean) : [],
-  });
+  const browser = await helpers.launchBrowser();
   const page = await browser.newPage();
   await page.setViewport({ width: 1200, height: 900, deviceScaleFactor: 1 });
   const pageErrors = [];
@@ -102,7 +84,7 @@ async function main() {
 
   check("没有未捕获的 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
 
-  await browser.close();
+  await helpers.closeBrowser(browser);
   server.close();
 
   const failed = results.filter(r => !r.ok);
