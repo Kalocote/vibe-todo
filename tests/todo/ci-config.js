@@ -21,6 +21,13 @@ check("工作流指定 tests/todo 目录", /tests\/todo/.test(yaml));
 check("工作流设置 CHROME_PATH", /CHROME_PATH/.test(yaml));
 check("工作流设置 PUPPETEER_ARGS（CI 需要 no-sandbox）", /PUPPETEER_ARGS/.test(yaml));
 
+const pythonWorkflow = path.join(ROOT, ".github", "workflows", "tests.yml");
+const pythonYaml = fs.existsSync(pythonWorkflow) ? fs.readFileSync(pythonWorkflow, "utf8") : "";
+check("两个 CI 工作流都用 checkout@v7",
+    /actions\/checkout@v7/.test(yaml) && /actions\/checkout@v7/.test(pythonYaml));
+check("Node 与 Python 的 setup action 都用 v7",
+    /actions\/setup-node@v7/.test(yaml) && /actions\/setup-python@v7/.test(pythonYaml));
+
 // 浏览器启动已抽到 helpers.js；CI 传 --no-sandbox 只需在那里支持一次。
 // 字符串拼开写，避免 ci-config 自己的源码被当成“浏览器套件”误判。
 const launchCall = "helpers." + "launchBrowser";

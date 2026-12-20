@@ -17,7 +17,6 @@ check("CSS：重复的 .add-row flex-wrap 只保留一处", addRowWrap.length ==
 // ---------- 23. 纯函数单测 ----------
 {
   const idGenerator = () => "generated-id";
-  const base = { text: "任务" };
 
   check("normalizeTask：拒绝 null / 空文本",
     logic.normalizeTask(null) === null &&

@@ -3,7 +3,6 @@ const dueInput = document.querySelector("#dueInput");
 const prioritySelect = document.querySelector("#prioritySelect");
 const repeatSelect = document.querySelector("#repeatSelect");
 const addPanel = document.querySelector(".add-panel");
-const addOptions = document.querySelector("#addOptions");
 const addOptionsBtn = document.querySelector("#addOptionsBtn");
 const searchInput = document.querySelector("#searchInput");
 const searchWrap = document.querySelector("#searchWrap");

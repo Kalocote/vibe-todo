@@ -5,9 +5,13 @@
     "scripts": {
         "test": "node run-all.js",
         "test:one": "node",
-        "shot": "node screenshots.js"
+        "shot": "node screenshots.js",
+        "lint": "cd ../.. && tests/todo/node_modules/.bin/eslint ."
     },
     "dependencies": {
         "puppeteer-core": "24.43.1"
+    },
+    "devDependencies": {
+        "eslint": "^10.17.0"
     }
 }
