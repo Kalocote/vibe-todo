@@ -42,6 +42,7 @@ const STORAGE_KEY = "vibe-todo-tasks";
 const FOLDERS_KEY = "vibe-todo-folders";
 const SORT_KEY = "vibe-todo-sort";
 const THEME_KEY = "vibe-theme";
+const STATE_KEY = window.VibeStore.stateKey;
 const PRIORITY_LABEL = window.TodoLogic.PRIORITY_LABEL;
 const PRIORITY_RANK = window.TodoLogic.PRIORITY_RANK;
 const REPEAT_LABEL = window.TodoLogic.REPEAT_LABEL;
@@ -51,7 +52,7 @@ const MAX_TEXT_LENGTH = 200;
 let currentFilter = "all";
 let currentSmart = "all";    // "all"=普通视图，其余=今天/本周/逾期
 let currentFolder = "all";   // "all"=全部，""=未分类，其余=文件夹 id
-let sortMode = window.VibeStore.get(SORT_KEY) === "manual" ? "manual" : "auto";
+let sortMode = window.VibeStore.getState().sort === "manual" ? "manual" : "auto";
 let draggedTaskId = null;
 let editingId = null;
 let editDraft = null;
@@ -108,7 +109,7 @@ function normalizeFolder(raw) {
 }
 
 function loadTasks(issues) {
-    const saved = window.VibeStore.get(STORAGE_KEY);
+    const saved = window.VibeStore.getState().tasks;
     if (saved === null) return [];
 
     try {
@@ -125,7 +126,7 @@ function loadTasks(issues) {
 }
 
 function loadFolders(issues) {
-    const saved = window.VibeStore.get(FOLDERS_KEY);
+    const saved = window.VibeStore.getState().folders;
     if (saved === null) return [];
 
     try {
@@ -177,12 +178,13 @@ function migrateTaskOrder(items) {
 
 migrateTaskOrder(tasks);
 
+// 任务、文件夹、排序写进同一份快照，避免只写了一半就出异常
 function saveTasks() {
-    window.VibeStore.set(STORAGE_KEY, JSON.stringify(tasks));
+    window.VibeStore.setState({ tasks: JSON.stringify(tasks) });
 }
 
 function saveFolders() {
-    window.VibeStore.set(FOLDERS_KEY, JSON.stringify(folders));
+    window.VibeStore.setState({ folders: JSON.stringify(folders) });
 }
 
 // 日期工具统一用 logic.js，避免两份定义漂移
@@ -291,7 +293,7 @@ function visibleTasks(mode) {
 }
 
 function saveSortMode() {
-    window.VibeStore.set(SORT_KEY, sortMode);
+    window.VibeStore.setState({ sort: sortMode });
 }
 
 function updateSortSelect() {
@@ -2127,9 +2129,11 @@ backToFolders.addEventListener("click", function () {
 
 // 其他标签页改动了数据时，同步到当前页面
 function syncFromStorage() {
+    window.VibeStore.reloadState();
     const issues = {};
     folders = loadFolders(issues);
     tasks = loadTasks(issues);
+    sortMode = window.VibeStore.getState().sort === "manual" ? "manual" : "auto";
     dedupeLoadedTasks();
     for (const task of tasks) {
         if (task.folderId !== "" && !folders.some(f => f.id === task.folderId)) {
@@ -2156,16 +2160,17 @@ function syncFromStorage() {
 
 window.addEventListener("storage", function (event) {
     // theme.js 负责页面主题；这里只同步已打开的设置弹窗，避免写回过期状态
-    if (event.key === THEME_KEY || event.key === null) {
-        settingDark.checked = event.newValue === "dark";
+    if (event.key === THEME_KEY || event.key === STATE_KEY || event.key === null) {
+        window.VibeStore.reloadState();
+        settingDark.checked = window.VibeStore.getState().theme === "dark";
     }
-    if (event.key === STORAGE_KEY || event.key === FOLDERS_KEY || event.key === null) {
+    if (event.key === STORAGE_KEY || event.key === FOLDERS_KEY || event.key === SORT_KEY) {
+        // 别的标签页改了镜像字段：先盖到快照再同步，时机与旧版保持一致
+        window.VibeStore.overrideFromLegacy(event.key, event.newValue);
+    }
+    if (event.key === STORAGE_KEY || event.key === FOLDERS_KEY ||
+        event.key === SORT_KEY || event.key === STATE_KEY || event.key === null) {
         syncFromStorage();
-    } else if (event.key === SORT_KEY) {
-        sortMode = window.VibeStore.get(SORT_KEY) === "manual" ? "manual" : "auto";
-        updateSortSelect();
-        render();
-        showToast("已同步其他标签页的改动");
     }
 });
 

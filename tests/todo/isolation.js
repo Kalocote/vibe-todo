@@ -45,6 +45,7 @@ const suites = [
     "duplicate-ids.js",
     "theme-sync.js",
     "replace-folders.js",
+    "atomic-state.js",
     "ci.js",
 ];
 

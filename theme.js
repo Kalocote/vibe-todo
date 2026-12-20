@@ -12,7 +12,7 @@
     }
 
     function readTheme() {
-        if (window.VibeStore) return window.VibeStore.get(KEY);
+        if (window.VibeStore) return window.VibeStore.getState().theme || null;
         try {
             return window.localStorage.getItem(KEY);
         } catch (error) {
@@ -22,7 +22,7 @@
 
     function writeTheme(value) {
         if (window.VibeStore) {
-            window.VibeStore.set(KEY, value);
+            window.VibeStore.setState({ theme: value });
             return;
         }
         try {
@@ -64,7 +64,16 @@
 
         // 其他标签页切换主题时跟着变
         window.addEventListener("storage", function (event) {
-            if (event.key === KEY) apply(event.newValue === "dark");
+            if (event.key === KEY) {
+                if (window.VibeStore) window.VibeStore.overrideFromLegacy(KEY, event.newValue);
+                apply(event.newValue === "dark");
+            } else if (window.VibeStore && event.key === window.VibeStore.stateKey) {
+                window.VibeStore.reloadState();
+                apply(window.VibeStore.getState().theme === "dark");
+            } else if (event.key === null) {
+                if (window.VibeStore) window.VibeStore.reloadState();
+                apply(readTheme() === "dark");
+            }
         });
     }
 

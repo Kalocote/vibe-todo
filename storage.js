@@ -1,8 +1,16 @@
 /* 本地存储统一入口：浏览器禁用存储或空间已满时，自动降级到内存，页面不会崩溃 */
 (function () {
     const memory = new Map();
+    const STATE_KEY = "vibe-todo-state";
+    const LEGACY_FIELDS = {
+        "vibe-todo-tasks": "tasks",
+        "vibe-todo-folders": "folders",
+        "vibe-todo-sort": "sort",
+        "vibe-theme": "theme",
+    };
     let available = true;
     let announced = false;
+    let state = null;
     const problemHandlers = [];
 
     // 启动时先探测一次：能写能删才算可用
@@ -79,6 +87,62 @@
         }
     }
 
+    // 旧数据分散在四个 key 里；快照是原子写入的完整副本，旧 key 仍是兼容镜像。
+    // 读取时镜像优先：老代码/测试直接改了镜像也能立刻生效；镜像缺失才回落到快照。
+    function readState() {
+        const merged = {};
+        const raw = get(STATE_KEY);
+        if (raw !== null) {
+            try {
+                const data = JSON.parse(raw);
+                if (data && typeof data === "object" && !Array.isArray(data)) {
+                    for (const field of Object.keys(data)) merged[field] = data[field];
+                }
+            } catch (error) {
+                console.warn("本地状态快照损坏，改从旧 key 读取：", error);
+            }
+        }
+        for (const key of Object.keys(LEGACY_FIELDS)) {
+            const value = get(key);
+            if (value !== null) merged[LEGACY_FIELDS[key]] = value;
+        }
+        return merged;
+    }
+
+    function getState() {
+        if (state === null) state = readState();
+        return state;
+    }
+
+    function reloadState() {
+        state = readState();
+        return state;
+    }
+
+    // 一次写入完整快照；旧 key 只是兼容镜像，真正权威是 STATE_KEY。
+    function setState(patch) {
+        // 每次写都从当前存储重新合并：老代码/测试直接改了镜像字段也不会被旧缓存覆盖
+        const next = Object.assign({}, readState(), patch);
+        state = next;
+        const ok = set(STATE_KEY, JSON.stringify(next));
+        for (const key of Object.keys(LEGACY_FIELDS)) {
+            const field = LEGACY_FIELDS[key];
+            if (Object.prototype.hasOwnProperty.call(next, field)) set(key, next[field]);
+        }
+        return ok;
+    }
+
+    // 别的标签页直接改了旧 key（测试或老代码）时，把那一个字段覆盖到快照里。
+    function overrideFromLegacy(key, value) {
+        const field = LEGACY_FIELDS[key];
+        if (!field) return null;
+        const next = Object.assign({}, readState());
+        next[field] = value;
+        state = next;
+        set(STATE_KEY, JSON.stringify(next));
+        return field;
+    }
+
     window.VibeStore = {
         get available() {
             return available;
@@ -86,6 +150,11 @@
         get: get,
         set: set,
         remove: remove,
+        stateKey: STATE_KEY,
+        getState: getState,
+        reloadState: reloadState,
+        setState: setState,
+        overrideFromLegacy: overrideFromLegacy,
         onProblem: function (handler) {
             if (typeof handler === "function") problemHandlers.push(handler);
         },
