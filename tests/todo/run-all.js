@@ -42,6 +42,7 @@ const suites = [
     "theme-sync.js",
     "replace-folders.js",
     "atomic-state.js",
+    "filter-results.js",
     "ci.js",
 ];
 
