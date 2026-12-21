@@ -24,6 +24,7 @@ const suites = [
     "import-failures.js",
     "ci-config.js",
     "search-debounce.js",
+    "search-shortcut.js",
     "contrast-colors.js",
     "modal-a11y.js",
     "import-undo.js",
