@@ -27,7 +27,7 @@ npm install
 npm test
 ```
 
-它会依次跑 38 个套件，按用途分组：
+它会依次跑 39 个套件，按用途分组：
 
 - 目录与 CI：`isolation.js`、`ci-config.js`、`ci.js`
 - 布局与视觉：`layout.js`、`mobile.js`、`narrow-layout.js`、`design-details.js`、`viewport-contrast.js`、`contrast-colors.js`、`undo-colors.js`、`site-pages.js`
@@ -58,7 +58,7 @@ npm run shot
 ## 自动测试（GitHub Actions）
 
 仓库里有 `.github/workflows/todo-tests.yml`：push / PR 到 `main` 时，
-GitHub 会在干净的 Linux 环境里自动执行 `npm ci` 和 `npm test`。
+GitHub 会在干净的 Linux 环境里自动执行 `npm ci`、`npm run lint` 和 `npm test`。
 
 CI 里会设置：
 
