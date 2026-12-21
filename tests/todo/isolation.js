@@ -18,6 +18,7 @@ const suites = [
     "design-details.js",
     "viewport-contrast.js",
     "edit-and-cancel.js",
+    "auto-generated-move.js",
     "narrow-layout.js",
     "storage-unavailable.js",
     "import-export.js",
