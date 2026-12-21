@@ -35,6 +35,7 @@ const suites = [
     "counts-undo.js",
     "reset-filters.js",
     "drag-invalid.js",
+    "drag-unclassified.js",
     "drag-order.js",
     "order-sync.js",
     "toast-timers.js",

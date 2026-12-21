@@ -27,11 +27,11 @@ npm install
 npm test
 ```
 
-它会依次跑 42 个套件，按用途分组：
+它会依次跑 43 个套件，按用途分组：
 
 - 目录与 CI：`isolation.js`、`ci-config.js`、`ci.js`
 - 布局与视觉：`layout.js`、`mobile.js`、`narrow-layout.js`、`design-details.js`、`viewport-contrast.js`、`contrast-colors.js`、`undo-colors.js`、`site-pages.js`
-- 交互与编辑：`features.js`、`improvements.js`、`edit-and-cancel.js`、`drag.js`、`drag-invalid.js`、`drag-order.js`、`order.js`、`order-sync.js`、`keyed-render.js`、`accessibility.js`、`modal-a11y.js`、`script-order.js`
+- 交互与编辑：`features.js`、`improvements.js`、`edit-and-cancel.js`、`drag.js`、`drag-invalid.js`、`drag-unclassified.js`、`drag-order.js`、`order.js`、`order-sync.js`、`keyed-render.js`、`accessibility.js`、`modal-a11y.js`、`script-order.js`
 - 搜索与视图：`search-debounce.js`、`smart-view.js`、`filter-results.js`、`reset-filters.js`、`counts-undo.js`、`toast-timers.js`
 - 数据与导入导出：`storage-unavailable.js`、`import-export.js`、`import-limits.js`、`import-failures.js`、`import-default.js`、`import-undo.js`、`import-series-id.js`、`replace-folders.js`、`atomic-state.js`、`logic-and-css.js`、`corrupt-sync.js`、`duplicate-ids.js`、`theme-sync.js`
 
