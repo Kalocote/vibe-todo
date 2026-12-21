@@ -33,6 +33,7 @@ const suites = [
     "import-default.js",
     "script-order.js",
     "counts-undo.js",
+    "reset-filters.js",
     "drag-invalid.js",
     "drag-order.js",
     "order-sync.js",
