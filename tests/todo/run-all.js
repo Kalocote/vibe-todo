@@ -21,6 +21,7 @@ const suites = [
     "logic-and-css.js",
     "site-pages.js",
     "import-limits.js",
+    "import-failures.js",
     "ci-config.js",
     "search-debounce.js",
     "contrast-colors.js",
