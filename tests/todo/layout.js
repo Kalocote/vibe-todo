@@ -606,10 +606,11 @@ function check(name, ok, extra) {
       await page.reload({ waitUntil: "load" });
       widths.push(await page.evaluate(() => {
         const wrap = document.querySelector(".wrap").getBoundingClientRect();
-        const top = document.querySelector(".topbar-inner").getBoundingClientRect();
+        const layout = document.querySelector(".app-layout").getBoundingClientRect();
+        const btn = document.querySelector("#themeBtn").getBoundingClientRect();
         return {
           wrapW: Math.round(wrap.width), wrapL: Math.round(wrap.left),
-          topW: Math.round(top.width), topL: Math.round(top.left),
+          rightGap: Math.round(layout.right - btn.right),
           overflowX: document.documentElement.scrollWidth - window.innerWidth,
         };
       }));
@@ -624,9 +625,9 @@ function check(name, ok, extra) {
   check("桌面：页面随窗口变宽，但最宽 1240px",
     widths.every((w, i) => w.wrapW === [1080, 1080, 1240, 1240, 1240, 1240][i]),
     widths.map(w => `${w.wrapW}`).join(" / "));
-  check("桌面：导航和内容同宽且左右对齐",
-    widths.every(w => w.topW === w.wrapW && Math.abs(w.topL - w.wrapL) <= 1 && w.overflowX <= 0),
-    widths.map(w => `${w.wrapW}|${w.topW}`).join(" "));
+  check("桌面：标题行主题按钮与内容右缘对齐且无横向溢出",
+    widths.every(w => Math.abs(w.rightGap) <= 2 && w.overflowX <= 0),
+    widths.map(w => `${w.wrapW}|${w.rightGap}`).join(" "));
 
   await page.setViewport({ width: 1200, height: 900, deviceScaleFactor: 2 });
   await page.reload({ waitUntil: "load" });

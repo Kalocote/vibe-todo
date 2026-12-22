@@ -36,6 +36,8 @@ check("index.html 跳到待办清单 todo.html", redirectsTodo,
 const todoHtml = readHtml("todo.html");
 check("todo.html 不含回作品站或 home.html 的链接",
   !/href=["'](?:https:\/\/kalocote\.github\.io\/vibe-portfolio[^"']*|home\.html)/i.test(todoHtml));
+check("todo.html 已取消独立顶栏",
+  !/class=["']topbar(?:-inner)?["']/.test(todoHtml));
 
 (async () => {
   const { server, port } = await helpers.startServer({ rootFile: "index.html" });
@@ -72,18 +74,43 @@ check("todo.html 不含回作品站或 home.html 的链接",
     JSON.stringify(toggled));
   check("todo.html：切换主题没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
 
-  const topbar = await page.evaluate(() => {
-    const inner = document.querySelector(".topbar-inner");
+  const headLayout = await page.evaluate(() => {
+    const head = document.querySelector(".todo-head");
     const btn = document.querySelector("#themeBtn");
+    const layout = document.querySelector(".app-layout");
+    const h1 = head.querySelector("h1");
     return {
-      linkCount: inner.querySelectorAll("a").length,
+      inHead: Boolean(btn && head.contains(btn)),
+      linkCount: head.querySelectorAll("a").length,
       btnRight: btn.getBoundingClientRect().right,
-      innerRight: inner.getBoundingClientRect().right,
+      btnLeft: btn.getBoundingClientRect().left,
+      btnTop: btn.getBoundingClientRect().top,
+      layoutRight: layout.getBoundingClientRect().right,
+      h1Right: h1.getBoundingClientRect().right,
+      h1Top: h1.getBoundingClientRect().top,
     };
   });
-  check("todo.html：顶栏没有外链，主题按钮单独靠右",
-    topbar.linkCount === 0 && Math.abs((topbar.innerRight - 22) - topbar.btnRight) <= 2,
-    JSON.stringify(topbar));
+  check("todo.html：主题按钮位于主区标题行且无外链",
+    headLayout.inHead && headLayout.linkCount === 0, JSON.stringify(headLayout));
+  check("todo.html：主题按钮与内容右缘对齐，不与标题重叠",
+    Math.abs(headLayout.layoutRight - headLayout.btnRight) <= 2 &&
+      headLayout.btnLeft >= headLayout.h1Right && headLayout.btnTop >= headLayout.h1Top,
+    JSON.stringify(headLayout));
+
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true });
+  await page.reload({ waitUntil: "load" });
+  const mobileHead = await page.evaluate(() => {
+    const btn = document.querySelector("#themeBtn");
+    const rect = btn.getBoundingClientRect();
+    return {
+      visible: getComputedStyle(btn).display !== "none" && rect.width > 0 && rect.height > 0,
+      right: rect.right, vw: window.innerWidth,
+      overflowX: document.documentElement.scrollWidth - window.innerWidth,
+    };
+  });
+  check("todo.html：窄屏主题按钮仍可见且不溢出",
+    mobileHead.visible && mobileHead.right <= mobileHead.vw && mobileHead.overflowX <= 0,
+    JSON.stringify(mobileHead));
   await page.close();
 
   // 站点根路径：真实 Pages 会读 index.html，最终应落到 todo.html

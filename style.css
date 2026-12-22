@@ -62,46 +62,6 @@ html.dark {
     --red-text: #ff3b30;          /* 深色卡片上仍满足 4.5:1 */
 }
 
-/* ---------- 顶部毛玻璃导航 ---------- */
-.topbar {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    background: rgba(245, 245, 247, 0.72);
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    border-bottom: 1px solid var(--line);
-}
-html.dark .topbar { background: rgba(0, 0, 0, 0.72); }
-
-.topbar-inner {
-    max-width: 980px;
-    margin: 0 auto;
-    padding: 13px 22px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-}
-/* 独立待办站顶栏只剩主题按钮，单独靠右 */
-body.todo-page .topbar-inner { justify-content: flex-end; }
-.topbar a, .topbar button {
-    color: var(--blue);
-    font-size: 14px;
-    text-decoration: none;
-    background: none;
-    border: none;
-    padding: 4px 0;
-    font-family: inherit;
-    cursor: pointer;
-    border-radius: 0;
-}
-.topbar a:hover, .topbar button:hover {
-    opacity: 0.7;
-    background: none;
-    transform: none;
-}
-
 /* ---------- 内容容器 ---------- */
 .wrap { max-width: 980px; margin: 0 auto; padding: 0 22px; }
 .wrap-narrow { max-width: 680px; margin: 0 auto; padding: 0 22px; }
@@ -134,6 +94,24 @@ body.todo-page .topbar-inner { justify-content: flex-end; }
 
 /* ---------- 待办：左右布局 ---------- */
 .todo-head { padding-bottom: 24px; }
+/* 独立站没有顶栏：主题开关放在页面标题行右侧 */
+body.todo-page .todo-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+body.todo-page .todo-head #themeBtn {
+    flex: none;
+    color: var(--blue);
+    font-size: 14px;
+    font-family: inherit;
+    background: none;
+    border: none;
+    padding: 4px 0;
+    cursor: pointer;
+}
+body.todo-page .todo-head #themeBtn:hover { opacity: 0.7; }
 .app-layout {
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);
@@ -1051,12 +1029,10 @@ html.dark .tag { background: rgba(10, 132, 255, 0.16); }
         display: flex;
         flex-direction: column;
     }
-    /* 两栏版式比文字页更宽；导航和内容用同一个最大宽度，边缘才对得齐 */
-    body.todo-page .wrap,
-    body.todo-page .topbar-inner { max-width: clamp(980px, 90vw, var(--todo-max)); }
+    /* 两栏版式比文字页更宽，标题行和内容用同一个最大宽度 */
+    body.todo-page .wrap { max-width: clamp(980px, 90vw, var(--todo-max)); }
     /* flex 列布局里 margin:auto 会让容器按内容收缩，宽度会随任务长短变化，这里强制撑满 */
     body.todo-page .page-body { width: 100%; }
-    body.todo-page .topbar { flex: none; }
 
     body.todo-page .page-body {
         flex: 1;
