@@ -5,10 +5,7 @@ on:
     branches: [main]
     paths:
       - "todo.html"
-      - "home.html"
       - "index.html"
-      - "intro.html"
-      - "report.html"
       - "style.css"
       - "theme.js"
       - "storage.js"
@@ -20,10 +17,7 @@ on:
     branches: [main]
     paths:
       - "todo.html"
-      - "home.html"
       - "index.html"
-      - "intro.html"
-      - "report.html"
       - "style.css"
       - "theme.js"
       - "storage.js"

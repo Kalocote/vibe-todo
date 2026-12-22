@@ -56,7 +56,7 @@ const suites = [
 
 (async () => {
     // 所有套件共用一次 Chrome 和一个本地 server；单独的套件仍可自己启动。
-    // 根路径给 index.html，site-pages 会验证它跳到 home.html；其他套件都显式访问 /todo.html
+    // 根路径给 index.html，site-pages 会验证它跳到 todo.html；其他套件都显式访问 /todo.html
     const { server, url } = await helpers.startServer({ rootFile: "index.html" });
     const browser = await helpers.launchBrowser();
     process.env.VIBE_TEST_SERVER_URL = url;

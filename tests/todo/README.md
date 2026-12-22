@@ -1,6 +1,6 @@
 # 待办清单测试
 
-这些测试之前放在系统临时目录，目录被清理后丢过文件，所以现在搬进仓库。
+这是独立仓库 `vibe-todo` 的浏览器回归测试；之前放在系统临时目录，目录被清理后丢过文件，所以搬进仓库。
 测试用假数据启动本地页面，不会碰真实的下载文件夹。
 
 ## 准备
@@ -59,6 +59,7 @@ npm run shot
 
 仓库里有 `.github/workflows/todo-tests.yml`：push / PR 到 `main` 时，
 GitHub 会在干净的 Linux 环境里自动执行 `npm ci`、`npm run lint` 和 `npm test`。
+线上独立站地址：`https://kalocote.github.io/vibe-todo/`。
 
 CI 里会设置：
 
