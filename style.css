@@ -83,6 +83,8 @@ html.dark .topbar { background: rgba(0, 0, 0, 0.72); }
     align-items: center;
     gap: 16px;
 }
+/* 独立待办站顶栏只剩主题按钮，单独靠右 */
+body.todo-page .topbar-inner { justify-content: flex-end; }
 .topbar a, .topbar button {
     color: var(--blue);
     font-size: 14px;

@@ -1,8 +1,10 @@
+const fs = require("fs");
 const path = require("path");
 const helpers = require("./helpers.js");
 
 const ROOT = path.resolve(__dirname, "../..");
 const OUT = path.join(ROOT, "测试下载", "待办预览");
+fs.mkdirSync(OUT, { recursive: true });
 
 
 const date = offset => {
@@ -73,14 +75,11 @@ const date = offset => {
   await page.waitForFunction(() => !document.querySelector("#modal").hidden);
   await page.screenshot({ path: path.join(OUT, "todo-import-modal.png") });
 
-  // 其他页面的深色首屏：确认主题脚本提前后没有改变页面外观
+  // 深色首屏：确认主题脚本提前后没有改变页面外观
   await page.setViewport({ width: 1200, height: 800, deviceScaleFactor: 2 });
-  for (const name of ["home", "intro", "report"]) {
-    await page.goto(`http://127.0.0.1:${port}/${name}.html`, { waitUntil: "load" });
-    await page.evaluate(() => localStorage.setItem("vibe-theme", "dark"));
-    await page.reload({ waitUntil: "load" });
-    await page.screenshot({ path: path.join(OUT, `${name}-dark.png`) });
-  }
+  await page.evaluate(() => localStorage.setItem("vibe-theme", "dark"));
+  await page.reload({ waitUntil: "load" });
+  await page.screenshot({ path: path.join(OUT, "todo-dark.png") });
 
   console.log("预览截图完成");
   await helpers.closeBrowser(browser);

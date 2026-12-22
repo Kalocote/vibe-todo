@@ -33,8 +33,9 @@ const redirectsTodo = /http-equiv=["']refresh["'][^>]*url=todo\.html/i.test(inde
   /location\.(?:replace|href)\s*=\s*["']todo\.html["']/.test(indexHtml);
 check("index.html 跳到待办清单 todo.html", redirectsTodo,
   indexHtml.replace(/\s+/g, " ").slice(0, 200));
-check("todo.html 顶栏链回作品站",
-  readHtml("todo.html").includes('https://kalocote.github.io/vibe-portfolio/home.html'));
+const todoHtml = readHtml("todo.html");
+check("todo.html 不含回作品站或 home.html 的链接",
+  !/href=["'](?:https:\/\/kalocote\.github\.io\/vibe-portfolio[^"']*|home\.html)/i.test(todoHtml));
 
 (async () => {
   const { server, port } = await helpers.startServer({ rootFile: "index.html" });
@@ -70,6 +71,19 @@ check("todo.html 顶栏链回作品站",
     !toggled.htmlDark && !toggled.bodyDark && toggled.button === "深色" && toggled.stored === "light",
     JSON.stringify(toggled));
   check("todo.html：切换主题没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
+
+  const topbar = await page.evaluate(() => {
+    const inner = document.querySelector(".topbar-inner");
+    const btn = document.querySelector("#themeBtn");
+    return {
+      linkCount: inner.querySelectorAll("a").length,
+      btnRight: btn.getBoundingClientRect().right,
+      innerRight: inner.getBoundingClientRect().right,
+    };
+  });
+  check("todo.html：顶栏没有外链，主题按钮单独靠右",
+    topbar.linkCount === 0 && Math.abs((topbar.innerRight - 22) - topbar.btnRight) <= 2,
+    JSON.stringify(topbar));
   await page.close();
 
   // 站点根路径：真实 Pages 会读 index.html，最终应落到 todo.html
