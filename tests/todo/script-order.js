@@ -12,7 +12,7 @@ const appCode = fs.existsSync(appPath) ? fs.readFileSync(appPath, "utf8") : "";
 
 const scripts = [...pageHtml.matchAll(/<script(?:\s+src="([^"]+)")?[^>]*>/g)]
   .map(m => m[1] || "inline");
-const expectedOrder = ["storage.js", "theme.js", "todo/logic.js", "todo/app.js"];
+const expectedOrder = ["storage.js", "theme.js", "todo/logic.js", "todo/app.js", "pwa.js"];
 check("todo.html 加载顺序正确", scripts.join(",") === expectedOrder.join(","),
   scripts.join(","));
 check("页面内不再保留大段内联脚本",

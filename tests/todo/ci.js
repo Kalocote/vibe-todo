@@ -23,6 +23,7 @@ check("CI 使用 google-chrome-stable 路径",
 const pathBlocks = [...yaml.matchAll(/^ {4}paths:\n((?: {6}- .+\n?)+)/gm)].map(m => m[1]);
 const requiredPaths = [
   "todo.html", "index.html", "style.css", "theme.js", "storage.js",
+  "manifest.webmanifest", "sw.js", "pwa.js", "icons/**",
   "todo/**", "tests/todo/**",
 ];
 check("工作流里有两个 paths 清单（push 与 pull_request）",

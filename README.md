@@ -14,6 +14,7 @@
 - `storage.js`：本地存储单一快照 `vibe-todo-state`，旧存储键作为兼容镜像
 - `theme.js`：深浅色切换与跨标签同步
 - `style.css`：本仓独立维护的样式
+- `manifest.webmanifest`、`sw.js`、`pwa.js`、`icons/`：PWA 应用名片、版本化离线缓存、注册脚本与图标（可装到主屏、断网可用）
 - `tests/todo/`：浏览器回归测试、截图脚本与说明
 - `.github/workflows/todo-tests.yml`：push / PR 到 `main` 时运行 ESLint 与全量浏览器测试
 
@@ -26,13 +27,14 @@ python3 -m http.server 8000
 ```
 
 任务、文件夹、排序和主题都存在浏览器本地存储里，不会读写真实下载文件夹；导入导出使用 JSON 文件。
+页面静态骨架由 Service Worker 缓存，断网也能打开；任务数据始终来自同源 localStorage。改动 `style.css` 或脚本后上线时，记得把 `sw.js` 里的 `CACHE_NAME` 版本号 +1。
 
 ## 测试
 
 ```bash
 cd tests/todo
 npm ci
-npm test          # 49 个套件，全部使用假数据与临时目录
+npm test          # 50 个套件，全部使用假数据与临时目录
 npm run lint      # ESLint
 npm run shot      # 重新生成预览截图到「测试下载/待办预览/」
 ```

@@ -53,6 +53,7 @@ const suites = [
     "filter-results.js",
     "ci.js",
     "css-hygiene.js",
+    "pwa.js",
 ];
 
 if (require.main === module) {

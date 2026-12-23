@@ -1,0 +1,55 @@
+/* Service Worker：缓存静态页面骨架以支持离线打开；任务数据仍在同源 localStorage */
+const CACHE_PREFIX = "vibe-todo-";
+// 上线改了样式或脚本就把版本号 +1，activate 会自动清掉旧缓存
+const CACHE_NAME = "vibe-todo-v1";
+const ASSETS = [
+    "./",
+    "./index.html",
+    "./todo.html",
+    "./style.css",
+    "./storage.js",
+    "./theme.js",
+    "./todo/logic.js",
+    "./todo/app.js",
+    "./pwa.js",
+    "./manifest.webmanifest",
+    "./icons/icon-192.png",
+    "./icons/icon-512.png",
+];
+
+self.addEventListener("install", event => {
+    event.waitUntil(
+        caches.open(CACHE_NAME)
+            .then(cache => cache.addAll(ASSETS))
+            .then(() => self.skipWaiting())
+    );
+});
+
+self.addEventListener("activate", event => {
+    event.waitUntil(
+        caches.keys()
+            .then(keys => Promise.all(keys
+                .filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+                .map(key => caches.delete(key))))
+            .then(() => self.clients.claim())
+    );
+});
+
+// 网络优先：在线时总拿最新版，断网时回退到当前版本缓存
+self.addEventListener("fetch", event => {
+    const { request } = event;
+    if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+    event.respondWith(
+        fetch(request).then(response => {
+            if (response && response.ok) {
+                const copy = response.clone();
+                event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(request, copy)));
+            }
+            return response;
+        }).catch(() => caches.match(request).then(cached => {
+            if (cached) return cached;
+            if (request.mode === "navigate") return caches.match("./todo.html");
+            return Response.error();
+        }))
+    );
+});

@@ -6,7 +6,7 @@ const browserGlobals = [
     "getComputedStyle", "alert", "URL", "File", "Blob", "crypto",
     "StorageEvent", "DragEvent", "KeyboardEvent", "MouseEvent", "DataTransfer", "Event", "Storage",
     "HTMLAnchorElement", "CSS", "ResizeObserver", "FileReader",
-    "HTMLElement", "Element", "Node",
+    "HTMLElement", "Element", "Node", "fetch", "Response", "caches",
 ];
 
 const nodeGlobals = ["require", "module", "exports", "__dirname", "__filename", "process", "Buffer"];
@@ -48,5 +48,9 @@ module.exports = [
     {
         files: ["tests/todo/**/*.js"],
         languageOptions: { globals: testGlobals },
+    },
+    {
+        files: ["sw.js"],
+        languageOptions: { globals: globalsObject(["self", "caches"]) },
     },
 ];

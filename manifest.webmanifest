@@ -1,0 +1,25 @@
+{
+  "name": "待办清单",
+  "short_name": "待办",
+  "description": "离线可用的本地待办清单，数据只保存在此浏览器。",
+  "lang": "zh-CN",
+  "start_url": "todo.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f5f7",
+  "theme_color": "#f5f5f7",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -12,10 +12,16 @@ function createServer(rootFile) {
     const file = path.join(ROOT, urlPath === "/" ? (rootFile || "todo.html") : urlPath);
     fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404); res.end("not found"); return; }
-      const type = file.endsWith(".html") ? "text/html; charset=utf-8"
-        : file.endsWith(".css") ? "text/css; charset=utf-8"
-        : "application/javascript; charset=utf-8";
-      res.writeHead(200, { "Content-Type": type });
+      const mime = {
+        ".html": "text/html; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".js": "application/javascript; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+        ".webmanifest": "application/manifest+json; charset=utf-8",
+        ".png": "image/png",
+        ".svg": "image/svg+xml",
+      };
+      res.writeHead(200, { "Content-Type": mime[path.extname(file).toLowerCase()] || "application/octet-stream" });
       res.end(data);
     });
   });
