@@ -56,6 +56,7 @@ const suites = [
     "atomic-state.js",
     "filter-results.js",
     "ci.js",
+    "css-hygiene.js",
 ];
 
 // 1. todo 专属逻辑有固定位置

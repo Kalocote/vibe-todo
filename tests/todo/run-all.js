@@ -52,6 +52,7 @@ const suites = [
     "atomic-state.js",
     "filter-results.js",
     "ci.js",
+    "css-hygiene.js",
 ];
 
 (async () => {

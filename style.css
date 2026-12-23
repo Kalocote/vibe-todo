@@ -6,28 +6,25 @@
    ============================================================ */
 
 :root {
-    /* 颜色 */
-    --bg: #f5f5f7;                 /* 页面底色：Apple 官网浅灰 */
-    --surface: #ffffff;            /* 卡片白 */
-    --text: #1d1d1f;               /* 主文字：深灰而非纯黑 */
-    --text-2: #6e6e73;             /* 次要文字 */
-    --text-3: #6f6f74;             /* 辅助文字：浅色底也满足 4.5:1 */
-    --blue: #0071e3;               /* 强调色：Apple 官网蓝 */
+
+    --bg: #f5f5f7;
+    --surface: #ffffff;
+    --text: #1d1d1f;
+    --text-2: #6e6e73;
+    --text-3: #6f6f74;
+    --blue: #0071e3;
     --blue-hover: #0077ed;
-    --line: rgba(0, 0, 0, 0.1);    /* 分隔线 */
-    --green: #34c759;              /* iOS 系统色 */
+    --line: rgba(0, 0, 0, 0.1);
+    --green: #34c759;
     --orange: #ff9500;
     --red: #ff3b30;
-    --red-text: #b3261e;          /* 警示小字：白底上满足 4.5:1 */
+    --red-text: #b3261e;
 
-    /* 圆角 */
     --r-card: 22px;
     --r-control: 12px;
 
-    /* Apple 官网常用的缓动曲线 */
     --ease: cubic-bezier(0.28, 0.11, 0.32, 1);
 
-    /* 底部添加区高度，由 JS 实时更新，避免提示条盖住它 */
     --add-panel-h: 0px;
 
     /* 让日期图标、滚动条、下拉箭头等原生控件跟随主题 */
@@ -43,7 +40,7 @@ body {
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text",
                  "PingFang SC", "Helvetica Neue", sans-serif;
-    -webkit-font-smoothing: antialiased;   /* Mac 上文字更细腻 */
+    -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     line-height: 1.47;
 }
@@ -59,7 +56,7 @@ html.dark {
     --blue: #0a84ff;
     --blue-hover: #409cff;
     --line: rgba(255, 255, 255, 0.12);
-    --red-text: #ff3b30;          /* 深色卡片上仍满足 4.5:1 */
+    --red-text: #ff3b30;
 }
 
 /* ---------- 内容容器 ---------- */
@@ -67,21 +64,6 @@ html.dark {
 .wrap-narrow { max-width: 680px; margin: 0 auto; padding: 0 22px; }
 .page-body { padding-top: 56px; padding-bottom: 80px; }
 
-/* ---------- 页面头部 ---------- */
-.hero { padding: 76px 0 44px; text-align: center; }
-.hero h1 {
-    margin: 0 0 16px;
-    font-size: clamp(40px, 7vw, 64px);
-    font-weight: 600;
-    letter-spacing: -0.035em;   /* 大标题字距收紧，Apple 的标志性处理 */
-    line-height: 1.05;
-}
-.hero p {
-    margin: 0;
-    font-size: clamp(18px, 2.5vw, 22px);
-    color: var(--text-2);
-    line-height: 1.5;
-}
 .page-head { padding: 48px 0 28px; }
 .page-head h1 {
     margin: 0 0 6px;
@@ -210,7 +192,6 @@ html.dark .card {
 /* 侧栏卡片用更紧凑的内边距，抵消 .card 的默认 36px */
 .card.sidebar { padding: 22px 18px; }
 
-/* ---------- 按钮 ---------- */
 /* 基础按钮只管形状/交互，颜色交给变量；变体只改变量，不再互相覆盖 */
 button, .btn {
     --btn-bg: var(--blue);
@@ -270,66 +251,6 @@ input:focus, select:focus {
 html.dark input:focus, html.dark select:focus {
     box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25);
 }
-
-/* ---------- 文字工具 ---------- */
-.muted { color: var(--text-2); }
-.small { font-size: 13px; }
-.hairline { border-top: 1px solid var(--line); }
-
-/* ============================================================
-   首页：卡片网格
-   ============================================================ */
-.grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 20px;
-    padding-bottom: 80px;
-}
-.feature {
-    display: block;
-    text-decoration: none;
-    color: inherit;
-    background: var(--surface);
-    border-radius: var(--r-card);
-    padding: 32px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 40px rgba(0, 0, 0, 0.05);
-    transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
-}
-.feature:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 24px 60px rgba(0, 0, 0, 0.1);
-}
-.feature .icon { font-size: 44px; line-height: 1; }
-.feature h2 {
-    margin: 20px 0 8px;
-    font-size: 21px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-}
-.feature p { margin: 0; color: var(--text-2); font-size: 15px; }
-.feature .arrow {
-    display: inline-block;
-    margin-top: 22px;
-    color: var(--blue);
-    font-size: 14px;
-}
-
-/* ============================================================
-   介绍页：列表
-   ============================================================ */
-.intro-list { margin-top: 8px; }
-.intro-item {
-    display: flex;
-    gap: 18px;
-    align-items: flex-start;
-    padding: 22px 0;
-    border-top: 1px solid var(--line);
-}
-.intro-item:first-child { border-top: none; }
-.intro-item .icon { font-size: 30px; line-height: 1.2; }
-.intro-item h2 { margin: 0 0 4px; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
-.intro-item p { margin: 0; color: var(--text-2); font-size: 15px; }
-.card-footer { margin-top: 28px; }
 
 /* ============================================================
    待办清单
@@ -852,11 +773,6 @@ html.dark .setting-row { background: rgba(255, 255, 255, 0.07); }
     gap: 10px;
 }
 .modal-actions button { min-height: 40px; }
-
-/* ============================================================
-   报告页 / 搜索结果页：统计标签 + 表格
-   ============================================================ */
-.stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 24px 0 8px; }
 .tag {
     display: inline-block;
     padding: 7px 15px;
@@ -868,19 +784,9 @@ html.dark .setting-row { background: rgba(255, 255, 255, 0.07); }
 }
 html.dark .tag { background: rgba(10, 132, 255, 0.16); }
 
-.data-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-.data-table th, .data-table td {
-    padding: 13px 14px;
-    text-align: left;
-    border-bottom: 1px solid var(--line);
-    font-size: 15px;
-}
-.data-table th { color: var(--text-2); font-size: 13px; font-weight: 500; }
-.data-table tr:last-child td { border-bottom: none; }
-
 /* ---------- 响应式 ---------- */
 @media (max-width: 820px) {
-    .hero { padding: 56px 0 32px; }
+
     .card { padding: 24px; border-radius: 18px; }
     .page-body { padding-top: 24px; padding-bottom: 40px; }
     .page-head { padding: 20px 0 16px; }

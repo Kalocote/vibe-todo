@@ -27,7 +27,7 @@ npm install
 npm test
 ```
 
-它会依次跑 48 个套件，按用途分组：
+它会依次跑 49 个套件，按用途分组：
 
 - 目录与 CI：`isolation.js`、`ci-config.js`、`ci.js`
 - 布局与视觉：`layout.js`、`mobile.js`、`narrow-layout.js`、`design-details.js`、`viewport-contrast.js`、`due-labels.js`、`contrast-colors.js`、`undo-colors.js`、`site-pages.js`
