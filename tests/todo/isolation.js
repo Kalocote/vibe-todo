@@ -89,7 +89,7 @@ const pkg = JSON.parse(fs.readFileSync(packagePath, "utf8"));
 check("测试包有 npm test 入口", pkg.scripts && pkg.scripts.test === "node run-all.js",
     JSON.stringify(pkg.scripts));
 check("测试包声明 puppeteer-core",
-    pkg.dependencies && pkg.dependencies["puppeteer-core"] === "24.43.1",
+    pkg.dependencies && pkg.dependencies["puppeteer-core"] === "26.3.0",
     JSON.stringify(pkg.dependencies));
 check("package-lock.json 已入库", fs.existsSync(path.join(__dirname, "package-lock.json")));
 

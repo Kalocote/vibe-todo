@@ -9,7 +9,7 @@
         "lint": "cd ../.. && tests/todo/node_modules/.bin/eslint ."
     },
     "dependencies": {
-        "puppeteer-core": "24.43.1"
+        "puppeteer-core": "26.3.0"
     },
     "devDependencies": {
         "eslint": "^10.17.0"
