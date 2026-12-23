@@ -55,45 +55,49 @@ const suites = [
     "css-hygiene.js",
 ];
 
-(async () => {
-    // 所有套件共用一次 Chrome 和一个本地 server；单独的套件仍可自己启动。
-    // 根路径给 index.html，site-pages 会验证它跳到 todo.html；其他套件都显式访问 /todo.html
-    const { server, url } = await helpers.startServer({ rootFile: "index.html" });
-    const browser = await helpers.launchBrowser();
-    process.env.VIBE_TEST_SERVER_URL = url;
-    process.env.VIBE_TEST_BROWSER_WS = browser.wsEndpoint();
+if (require.main === module) {
+    (async () => {
+        // 所有套件共用一次 Chrome 和一个本地 server；单独的套件仍可自己启动。
+        // 根路径给 index.html，site-pages 会验证它跳到 todo.html；其他套件都显式访问 /todo.html
+        const { server, url } = await helpers.startServer({ rootFile: "index.html" });
+        const browser = await helpers.launchBrowser();
+        process.env.VIBE_TEST_SERVER_URL = url;
+        process.env.VIBE_TEST_BROWSER_WS = browser.wsEndpoint();
 
-    let failed = 0;
+        let failed = 0;
 
-    for (const suite of suites) {
-        const file = path.join(__dirname, suite);
-        console.log(`\n=== ${suite} ===`);
+        for (const suite of suites) {
+            const file = path.join(__dirname, suite);
+            console.log(`\n=== ${suite} ===`);
 
-        if (!fs.existsSync(file)) {
-            console.error(`缺少测试文件：${suite}`);
-            failed++;
-            continue;
+            if (!fs.existsSync(file)) {
+                console.error(`缺少测试文件：${suite}`);
+                failed++;
+                continue;
+            }
+
+            // 必须异步等待：同步阻塞会让父进程无法处理子套件与共享 Chrome 的 CDP 消息
+            const status = await new Promise(resolve => {
+                const child = spawn(process.execPath, [file], {
+                    cwd: __dirname,
+                    stdio: "inherit",
+                });
+                child.on("exit", code => resolve(code));
+            });
+
+            if (status !== 0) failed++;
         }
 
-        // 必须异步等待：同步阻塞会让父进程无法处理子套件与共享 Chrome 的 CDP 消息
-        const status = await new Promise(resolve => {
-            const child = spawn(process.execPath, [file], {
-                cwd: __dirname,
-                stdio: "inherit",
-            });
-            child.on("exit", code => resolve(code));
-        });
+        await helpers.closeBrowser(browser);
+        server.close();
 
-        if (status !== 0) failed++;
-    }
+        console.log(`\n${suites.length - failed}/${suites.length} 个测试文件通过`);
 
-    await helpers.closeBrowser(browser);
-    server.close();
+        if (failed > 0) {
+            console.error(`有 ${failed} 个测试文件失败`);
+            process.exit(1);
+        }
+    })();
+}
 
-    console.log(`\n${suites.length - failed}/${suites.length} 个测试文件通过`);
-
-    if (failed > 0) {
-        console.error(`有 ${failed} 个测试文件失败`);
-        process.exit(1);
-    }
-})();
+module.exports = { suites };

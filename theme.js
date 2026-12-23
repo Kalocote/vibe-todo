@@ -1,3 +1,4 @@
+/* 本文件与 vibe-todo / vibe-portfolio 同源部署、存储键互通，修改需考虑另一个站 */
 /* 深浅色切换：选择记在本地，所有页面统一生效 */
 (function () {
     const KEY = "vibe-theme";

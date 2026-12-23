@@ -1,3 +1,4 @@
+const { spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -100,6 +101,30 @@ check(`${suites.length} 个回归套件都在 tests/todo`, missing.length === 0,
 const runner = fs.readFileSync(path.join(__dirname, "run-all.js"), "utf8");
 const missingFromRunner = suites.filter(name => !runner.includes(`"${name}"`));
 check("run-all.js 包含所有回归套件", missingFromRunner.length === 0, missingFromRunner.join(","));
+
+// 2b. 文档与共享实现必须与同源部署的事实一致
+const todoReadme = fs.readFileSync(path.join(ROOT, "todo", "README.md"), "utf8");
+check("todo/README 声明同源共享与 49 个套件",
+    todoReadme.includes("同源") && todoReadme.includes("共享 localStorage")
+    && !todoReadme.includes("不共享 localStorage")
+    && todoReadme.includes("49 个浏览器回归套件"),
+    todoReadme.split("\n").slice(8, 12).join(" | "));
+
+for (const name of ["storage.js", "theme.js"]) {
+    const head = fs.readFileSync(path.join(ROOT, name), "utf8").split("\n").slice(0, 3).join("\n");
+    check(`${name} 文件头注明双仓同源互通`,
+        head.includes("同源") && head.includes("vibe-todo") && head.includes("vibe-portfolio"), head);
+}
+
+// 被其他脚本 require 时只能加载 suites，不能启动整轮浏览器测试
+const requireOnly = spawnSync(process.execPath, ["-e", "require('./run-all.js')"], {
+    cwd: __dirname,
+    encoding: "utf8",
+    timeout: 15000,
+});
+check("run-all.js 有 require.main 守卫",
+    requireOnly.status === 0 && !requireOnly.stdout.includes("===") && !requireOnly.stderr.includes("==="),
+    `status=${requireOnly.status} ${requireOnly.stdout.trim().slice(0, 60)}`);
 
 // 4. 测试不绑死某台电脑的用户目录
 const homePath = os.homedir();

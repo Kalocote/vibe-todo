@@ -1,3 +1,4 @@
+/* 本文件与 vibe-todo / vibe-portfolio 同源部署、存储键互通，修改需考虑另一个站 */
 /* 本地存储统一入口：浏览器禁用存储或空间已满时，自动降级到内存，页面不会崩溃 */
 (function () {
     const memory = new Map();
