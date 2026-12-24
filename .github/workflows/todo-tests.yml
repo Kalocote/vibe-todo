@@ -49,8 +49,11 @@ jobs:
         uses: actions/checkout@v7
 
       - name: 检查同源 theme.js 与作品站一致（防止单边漂移）
+        working-directory: .
         run: |
-          curl -fsSL https://raw.githubusercontent.com/Kalocote/vibe-portfolio/main/theme.js -o "$RUNNER_TEMP/portfolio-theme.js"
+          curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors \
+            https://raw.githubusercontent.com/Kalocote/vibe-portfolio/main/theme.js \
+            -o "$RUNNER_TEMP/portfolio-theme.js"
           diff -u "$RUNNER_TEMP/portfolio-theme.js" theme.js
 
       - name: Setup Node.js
