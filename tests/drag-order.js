@@ -33,7 +33,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   const uiIds = () => page.evaluate(() =>
     [...document.querySelectorAll("#taskList li[data-id]")].map(li => li.dataset.id));
   const storedOrders = () => page.evaluate(() =>
-    Object.fromEntries(JSON.parse(localStorage.getItem("vibe-todo-tasks")).map(t => [t.id, t.order])));
+    Object.fromEntries(window.VibeTestState.tasks().map(t => [t.id, t.order])));
 
   // 手动把 a 拖到最后，数组存放顺序仍是 a,b,c，只有 order 变成 b,c,a
   await page.evaluate(() => window.reorderTask("a", "c", true));
@@ -59,7 +59,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   const after = await uiIds();
   const afterOrders = await storedOrders();
   const importedId = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("vibe-todo-tasks")).find(t => t.text === "新导入任务").id);
+    window.VibeTestState.tasks().find(t => t.text === "新导入任务").id);
   check("合并导入后保留原有手动顺序，新任务追加在末尾",
     after.join(",") === `b,c,a,${importedId}`, JSON.stringify(after));
   check("合并导入不重写原有任务的 order",

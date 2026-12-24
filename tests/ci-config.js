@@ -23,6 +23,18 @@ check("工作流设置 PUPPETEER_ARGS（CI 需要 no-sandbox）", /PUPPETEER_ARG
 
 check("工作流用 checkout@v7 与 setup-node@v7",
     /actions\/checkout@v7/.test(yaml) && /actions\/setup-node@v7/.test(yaml));
+check("CI 门禁比对作品站 theme.js，防止同源脚本单边漂移",
+    /raw\.githubusercontent\.com\/Kalocote\/vibe-portfolio\/main\/theme\.js/.test(yaml) &&
+    /diff -u/.test(yaml));
+
+const pagesWorkflow = path.join(ROOT, ".github", "workflows", "pages.yml");
+const pagesYaml = fs.existsSync(pagesWorkflow)
+    ? fs.readFileSync(pagesWorkflow, "utf8") : "";
+check("Pages 由自有 workflow 部署并使用 Node 24 的 action 版本",
+    /actions\/upload-pages-artifact@v5/.test(pagesYaml) &&
+    /actions\/deploy-pages@v5/.test(pagesYaml) &&
+    /actions\/checkout@v7/.test(pagesYaml) &&
+    !/actions\/upload-artifact@v4/.test(pagesYaml));
 
 // 浏览器启动已抽到 helpers.js；CI 传 --no-sandbox 只需在那里支持一次。
 // 字符串拼开写，避免 ci-config 自己的源码被当成“浏览器套件”误判。

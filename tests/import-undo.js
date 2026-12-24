@@ -25,7 +25,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   await page.reload({ waitUntil: "load" });
 
   const storedTexts = () => page.evaluate(() =>
-    JSON.parse(localStorage.getItem("vibe-todo-tasks")).map(t => t.text));
+    window.VibeTestState.tasks().map(t => t.text));
 
   await page.evaluate(() => {
     const payload = {

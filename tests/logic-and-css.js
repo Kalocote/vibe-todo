@@ -180,7 +180,7 @@ check("CSS：重复的 .add-row flex-wrap 只保留一处", addRowWrap.length ==
     input.value = "抽离后的任务";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    const tasks = JSON.parse(localStorage.getItem("vibe-todo-tasks"));
+    const tasks = window.VibeTestState.tasks();
     return { count: tasks.length, text: tasks[0] && tasks[0].text };
   });
   check("抽离后添加任务仍正常", added.count === 1 && added.text === "抽离后的任务", JSON.stringify(added));

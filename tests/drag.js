@@ -28,7 +28,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   await page.reload({ waitUntil: "load" });
 
   const order = () => page.evaluate(() =>
-    JSON.parse(localStorage.getItem("vibe-todo-tasks"))
+    window.VibeTestState.tasks()
       .slice()
       .sort((a, b) => a.order - b.order)
       .map(t => t.id)
@@ -93,7 +93,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   check("拖到目标后面会重排任务", (await order()) === "t2,t3,t1", await order());
   check("第一次拖动自动切换为手动排序", await page.evaluate(() =>
     sortMode === "manual" && document.querySelector("#sortMode").value === "manual" &&
-    localStorage.getItem("vibe-todo-sort") === "manual"));
+    window.VibeTestState.sort() === "manual"));
   check("拖动后有切换提示", await page.evaluate(() =>
     !document.querySelector("#toast").hidden &&
     document.querySelector("#toastText").textContent.includes("手动排序")));
@@ -121,7 +121,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
 
   // 6. 手动模式顺序稳定且 order 是整数
   const manualState = await page.evaluate(() => {
-    const tasks = JSON.parse(localStorage.getItem("vibe-todo-tasks"));
+    const tasks = window.VibeTestState.tasks();
     return {
       orders: tasks.slice().sort((a, b) => a.order - b.order).map(t => t.id + ":" + t.order),
       allInteger: tasks.every(t => Number.isInteger(t.order)),
@@ -150,7 +150,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     chip.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
     const highlighted = folderRow.classList.contains("drop-target");
     chip.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
-    const task = JSON.parse(localStorage.getItem("vibe-todo-tasks")).find(t => t.id === "t2");
+    const task = window.VibeTestState.tasks().find(t => t.id === "t2");
     return {
       highlighted,
       folderId: task ? task.folderId : null,
@@ -169,7 +169,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   const beforeIndex = beforeKeyboard.split(",").indexOf("t1");
   await page.keyboard.press("ArrowDown");
   const afterDown = await page.evaluate(() => ({
-    order: JSON.parse(localStorage.getItem("vibe-todo-tasks"))
+    order: window.VibeTestState.tasks()
       .slice().sort((a, b) => a.order - b.order).map(t => t.id).join(","),
     active: document.activeElement && document.activeElement.className,
     id: document.activeElement && document.activeElement.closest("li")?.dataset.id,

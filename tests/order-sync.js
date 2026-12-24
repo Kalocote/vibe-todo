@@ -34,7 +34,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   const uiIds = target => target.evaluate(() =>
     [...document.querySelectorAll("#taskList li[data-id]")].map(li => li.dataset.id));
   const storedOrders = target => target.evaluate(() =>
-    Object.fromEntries(JSON.parse(localStorage.getItem("vibe-todo-tasks")).map(t => [t.id, t.order])));
+    Object.fromEntries(window.VibeTestState.tasks().map(t => [t.id, t.order])));
 
   const autoRows = await uiIds(page);
   check("前置：自动排序按优先级显示 b,c,a",
@@ -62,7 +62,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     afterReload.join(",") === "b,c,a", JSON.stringify(afterReload));
   check("刷新后仍是手动模式",
     await page.$eval("#sortMode", el => el.value) === "manual" &&
-    await page.evaluate(() => localStorage.getItem("vibe-todo-sort")) === "manual",
+    await page.evaluate(() => window.VibeTestState.sort()) === "manual",
     String(await page.$eval("#sortMode", el => el.value)));
 
   try {

@@ -17,8 +17,8 @@ async function main() {
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
   const url = `http://127.0.0.1:${port}/todo.html`;
   const stored = () => page.evaluate(() => ({
-    tasks: JSON.parse(localStorage.getItem("vibe-todo-tasks") || "[]"),
-    folders: JSON.parse(localStorage.getItem("vibe-todo-folders") || "[]"),
+    tasks: window.VibeTestState.tasks() || [],
+    folders: window.VibeTestState.folders() || [],
   }));
 
   const clickFolder = name => page.evaluate(name => {

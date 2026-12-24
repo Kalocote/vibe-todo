@@ -56,16 +56,18 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
         snapshot: (() => {
             try { return JSON.parse(localStorage.getItem("vibe-todo-state")); } catch { return null; }
         })(),
-        legacy: JSON.parse(localStorage.getItem("vibe-todo-tasks")),
+        legacy: window.VibeTestState.tasks(),
+        legacyKey: localStorage.getItem("vibe-todo-tasks"),
         rows: document.querySelectorAll("#taskList li[data-id]").length,
         version: window.VibeStore.schemaVersion,
     }));
-    check("老格式快照读档后带 schemaVersion=1 并保留全部任务",
-        Boolean(backfilled.snapshot) && backfilled.snapshot.schemaVersion === 1 &&
-        backfilled.version === 1 && backfilled.rows === 2, JSON.stringify(backfilled.snapshot));
-    check("老任务的时间字段 backfill 为 null（已完成也不伪造）",
+    check("老格式快照读档后带 schemaVersion=2 并保留全部任务",
+        Boolean(backfilled.snapshot) && backfilled.snapshot.schemaVersion === 2 &&
+        backfilled.version === 2 && backfilled.rows === 2, JSON.stringify(backfilled.snapshot));
+    check("老任务的时间字段 backfill 为 null（已完成也不伪造），业务旧键已收敛",
         backfilled.legacy.length === 2 &&
-        backfilled.legacy.every(t => t.createdAt === null && t.completedAt === null),
+        backfilled.legacy.every(t => t.createdAt === null && t.completedAt === null) &&
+        backfilled.legacyKey === null,
         JSON.stringify(backfilled.legacy));
 
     // 新添加的任务写入 createdAt
@@ -76,7 +78,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
         input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     const added = await page.evaluate(() =>
-        JSON.parse(localStorage.getItem("vibe-todo-tasks")).find(t => t.text === "带创建时间的任务"));
+        window.VibeTestState.tasks().find(t => t.text === "带创建时间的任务"));
     const isoPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
     check("添加任务写入 ISO createdAt 且 completedAt 为 null",
         Boolean(added) && isoPattern.test(added.createdAt) && added.completedAt === null,
@@ -88,7 +90,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
         checkbox.click();
     }, added.id);
     const doneTask = await page.evaluate(id =>
-        JSON.parse(localStorage.getItem("vibe-todo-tasks")).find(t => t.id === id), added.id);
+        window.VibeTestState.tasks().find(t => t.id === id), added.id);
     check("勾选完成写入 ISO completedAt 并保留 createdAt",
         Boolean(doneTask) && isoPattern.test(doneTask.completedAt) && doneTask.createdAt === added.createdAt,
         JSON.stringify(doneTask));
@@ -97,7 +99,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
         document.querySelector(`#taskList li[data-id="${id}"] input[type="checkbox"]`).click();
     }, added.id);
     const undoneTask = await page.evaluate(id =>
-        JSON.parse(localStorage.getItem("vibe-todo-tasks")).find(t => t.id === id), added.id);
+        window.VibeTestState.tasks().find(t => t.id === id), added.id);
     check("取消完成把 completedAt 清回 null 且保留 createdAt",
         undoneTask.completedAt === null && undoneTask.createdAt === added.createdAt,
         JSON.stringify(undoneTask));
@@ -117,10 +119,10 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     await page.waitForFunction(() => !document.querySelector("#modal").hidden, { timeout: 5000 });
     await page.click("#modalOk");
     await page.waitForFunction(() => {
-        const raw = localStorage.getItem("vibe-todo-tasks");
-        return raw && JSON.parse(raw).some(t => t.text === "导入老格式");
+        const list = window.VibeTestState.tasks();
+        return list && list.some(t => t.text === "导入老格式");
     }, { timeout: 5000 });
-    const importResult = await page.evaluate(() => JSON.parse(localStorage.getItem("vibe-todo-tasks")));
+    const importResult = await page.evaluate(() => window.VibeTestState.tasks());
     const importedWith = importResult.find(t => t.text === "导入带时间");
     const importedOld = importResult.find(t => t.text === "导入老格式");
     check("导入保留合法时间戳并给旧格式补 null",

@@ -16,7 +16,7 @@ on:
       - "todo/**"
       - "tests/**"
       - "eslint.config.js"
-      - ".github/workflows/todo-tests.yml"
+      - ".github/workflows/**"
   pull_request:
     branches: [main]
     paths:
@@ -32,7 +32,7 @@ on:
       - "todo/**"
       - "tests/**"
       - "eslint.config.js"
-      - ".github/workflows/todo-tests.yml"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
@@ -47,6 +47,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: 检查同源 theme.js 与作品站一致（防止单边漂移）
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Kalocote/vibe-portfolio/main/theme.js -o "$RUNNER_TEMP/portfolio-theme.js"
+          diff -u "$RUNNER_TEMP/portfolio-theme.js" theme.js
 
       - name: Setup Node.js
         uses: actions/setup-node@v7

@@ -11,7 +11,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   page.on("pageerror", e => pageErrors.push(e.message));
   await page.setViewport({ width: 1200, height: 900, deviceScaleFactor: 1 });
 
-  const tasks = () => page.evaluate(() => JSON.parse(localStorage.getItem("vibe-todo-tasks")));
+  const tasks = () => page.evaluate(() => window.VibeTestState.tasks());
 
   await page.goto(`http://127.0.0.1:${port}/todo.html`, { waitUntil: "load" });
   await page.evaluate(() => {
@@ -67,7 +67,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   // 未移动过的自动后代在取消完成时应被回收；移动过的应保留
   const afterUncheck = await page.evaluate(() => {
     document.querySelector('li[data-id="p1"] input[type="checkbox"]').click();
-    const list = JSON.parse(localStorage.getItem("vibe-todo-tasks"));
+    const list = window.VibeTestState.tasks();
     return {
       p1Done: list.find(t => t.id === "p1").done,
       next: list.find(t => t.id === "n1"),
@@ -81,7 +81,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
 
   const afterRecheck = await page.evaluate(() => {
     document.querySelector('li[data-id="p1"] input[type="checkbox"]').click();
-    const list = JSON.parse(localStorage.getItem("vibe-todo-tasks"));
+    const list = window.VibeTestState.tasks();
     return {
       next: list.find(t => t.id === "n1"),
       seriesCount: list.filter(t => t.seriesId === "s1").length,

@@ -12,7 +12,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   await page.setViewport({ width: 1200, height: 900, deviceScaleFactor: 1 });
 
   const taskState = id => page.evaluate(taskId => {
-    const task = JSON.parse(localStorage.getItem("vibe-todo-tasks")).find(t => t.id === taskId);
+    const task = window.VibeTestState.tasks().find(t => t.id === taskId);
     return task ? { folderId: task.folderId, order: task.order } : null;
   }, id);
   const rows = () => page.evaluate(() =>

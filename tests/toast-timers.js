@@ -61,7 +61,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   const undoButton = await page.$("#toastAction:not([hidden])");
   if (undoButton) await undoButton.click();
   const restored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("vibe-todo-tasks")).map(t => t.text));
+    window.VibeTestState.tasks().map(t => t.text));
   check("撤销按钮仍可点击，任务完整恢复",
     Boolean(undoButton) && restored.join(",") === "待删除任务", JSON.stringify(restored));
 

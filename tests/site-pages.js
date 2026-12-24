@@ -55,7 +55,7 @@ check("todo.html 已取消独立顶栏",
     bodyDark: document.body.classList.contains("dark"),
     button: document.querySelector("#themeBtn") ? document.querySelector("#themeBtn").textContent : "",
     colorScheme: getComputedStyle(document.documentElement).colorScheme,
-    stored: localStorage.getItem("vibe-theme"),
+    stored: window.VibeTestState.theme(),
   }));
   check("todo.html：深色首屏同时挂到 <html> 和 <body>",
     firstPaint.htmlDark === true && firstPaint.bodyDark === true, JSON.stringify(firstPaint));
@@ -67,7 +67,7 @@ check("todo.html 已取消独立顶栏",
     htmlDark: document.documentElement.classList.contains("dark"),
     bodyDark: document.body.classList.contains("dark"),
     button: document.querySelector("#themeBtn") ? document.querySelector("#themeBtn").textContent : "",
-    stored: localStorage.getItem("vibe-theme"),
+    stored: window.VibeTestState.theme(),
   }));
   check("todo.html：按钮能切回浅色并保存",
     !toggled.htmlDark && !toggled.bodyDark && toggled.button === "深色" && toggled.stored === "light",

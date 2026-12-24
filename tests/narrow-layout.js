@@ -101,7 +101,7 @@ const LONG_TEXT = "这是一条比较长的任务内容用来测试正文宽度"
     if (!open) return { order: {}, dom: [], stillOpen: false };
     open.click();
     [...li.querySelectorAll(".task-menu button")].find(b => b.textContent === "下移").click();
-    const tasks = JSON.parse(localStorage.getItem("vibe-todo-tasks"));
+    const tasks = window.VibeTestState.tasks();
     const byId = id => tasks.find(t => t.id === id).order;
     return {
       order: { a: byId("a"), b: byId("b"), c: byId("c") },

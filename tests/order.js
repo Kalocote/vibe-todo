@@ -17,7 +17,7 @@ async function main() {
 
   const url = `http://127.0.0.1:${port}/todo.html`;
   const stored = () => page.evaluate(() =>
-    JSON.parse(localStorage.getItem("vibe-todo-tasks") || "[]"));
+    window.VibeTestState.tasks() || []);
   const rows = () => page.evaluate(() => [...document.querySelectorAll("#taskList li")]
     .map(li => ({
       text: li.querySelector(".text") ? li.querySelector(".text").textContent : li.textContent,

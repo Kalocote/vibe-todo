@@ -42,8 +42,8 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     document.querySelector("#toastText").textContent.includes("原 1 项已替换"), { timeout: 5000 });
 
   const replaced = await page.evaluate(() => ({
-    folders: JSON.parse(localStorage.getItem("vibe-todo-folders")),
-    tasks: JSON.parse(localStorage.getItem("vibe-todo-tasks")),
+    folders: window.VibeTestState.folders(),
+    tasks: window.VibeTestState.tasks(),
     oldChip: Boolean(document.querySelector('.folder-item[data-folder="old"]')),
     texts: [...document.querySelectorAll("#taskList li .task-main .text")].map(el => el.textContent),
   }));
@@ -60,9 +60,9 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   const undoButton = await page.$("#toastAction:not([hidden])");
   if (undoButton) await undoButton.click();
   const restored = await page.evaluate(() => ({
-    folders: JSON.parse(localStorage.getItem("vibe-todo-folders")),
-    texts: JSON.parse(localStorage.getItem("vibe-todo-tasks")).map(t => t.text),
-    folderId: JSON.parse(localStorage.getItem("vibe-todo-tasks"))[0]?.folderId,
+    folders: window.VibeTestState.folders(),
+    texts: window.VibeTestState.tasks().map(t => t.text),
+    folderId: window.VibeTestState.tasks()[0]?.folderId,
   }));
   check("撤销替换导入后旧文件夹和归属一起恢复",
     restored.folders.length === 1 && restored.folders[0].id === "old" &&

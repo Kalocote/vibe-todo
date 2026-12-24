@@ -27,7 +27,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   const focusState = () => page.evaluate(() => {
     const active = document.activeElement;
     const row = active && active.closest("li[data-id]");
-    const stored = JSON.parse(localStorage.getItem("vibe-todo-tasks"));
+    const stored = window.VibeTestState.tasks();
     return {
       id: row ? row.dataset.id : null,
       field: active ? active.dataset.focus || "" : "",

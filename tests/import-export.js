@@ -141,8 +141,8 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     await new Promise(r => setTimeout(r, 30));
 
     const after = await page.evaluate(() => {
-      const tasks = JSON.parse(localStorage.getItem("vibe-todo-tasks"));
-      const folders = JSON.parse(localStorage.getItem("vibe-todo-folders"));
+      const tasks = window.VibeTestState.tasks();
+      const folders = window.VibeTestState.folders();
       return {
         modalOpen: !document.querySelector("#modal").hidden,
         title: document.querySelector("#modalTitle").textContent,
@@ -197,8 +197,8 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     await page.waitForFunction(() => document.querySelector("#toastText").textContent.includes("已导入"));
 
     const imported = await page.evaluate(() => {
-      const tasks = JSON.parse(localStorage.getItem("vibe-todo-tasks"));
-      const folders = JSON.parse(localStorage.getItem("vibe-todo-folders"));
+      const tasks = window.VibeTestState.tasks();
+      const folders = window.VibeTestState.folders();
       const toast = document.querySelector("#toast");
       const modal = document.querySelector("#modal");
       return {
@@ -222,8 +222,8 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     await page.click("#toastAction");
     await new Promise(r => setTimeout(r, 50));
     const undone = await page.evaluate(() => {
-      const tasks = JSON.parse(localStorage.getItem("vibe-todo-tasks"));
-      const folders = JSON.parse(localStorage.getItem("vibe-todo-folders"));
+      const tasks = window.VibeTestState.tasks();
+      const folders = window.VibeTestState.folders();
       return {
         texts: tasks.map(t => t.text),
         folderIds: folders.map(f => f.id),

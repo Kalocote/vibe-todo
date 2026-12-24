@@ -11,12 +11,13 @@
 - `index.html`：Pages 根路径，自动跳到 `todo.html`
 - `todo.html`：待办清单页面；主题按钮放在页面标题行右侧，不设回作品站的链接
 - `todo/logic.js` / `todo/ui.js` / `todo/app.js`：纯逻辑（排序、筛选、重复任务）、弹窗与提示条、页面交互
-- `storage.js`：本地存储单一快照 `vibe-todo-state`（带 `schemaVersion`），旧存储键作为兼容镜像；任务时间字段 `createdAt` / `completedAt` 为可空 ISO 字符串
+- `storage.js`：本地存储单一快照 `vibe-todo-state`（`schemaVersion: 2`）；旧业务键首次读档时一次性迁入并清理，只保留与作品站共享的 `vibe-theme`；任务时间字段 `createdAt` / `completedAt` 为可空 ISO 字符串
 - `theme.js`：深浅色切换与跨标签同步
 - `style.css`：本仓独立维护的样式
 - `manifest.webmanifest`、`sw.js`、`pwa.js`、`icons/`：PWA 应用名片、版本化离线缓存、注册脚本与图标（可装到主屏、断网可用）
 - `tests/`：浏览器回归测试、截图脚本与说明
-- `.github/workflows/todo-tests.yml`：push / PR 到 `main` 时运行 ESLint 与全量浏览器测试
+- `.github/workflows/todo-tests.yml`：push / PR 到 `main` 时运行 ESLint、同源 `theme.js` 漂移检查与全量浏览器测试
+- `.github/workflows/pages.yml`：自有 Pages 部署 workflow（Node 24 系列 action，避免平台的 Node 20 弃用告警）
 
 ## 本地运行
 
@@ -34,7 +35,7 @@ python3 -m http.server 8000
 ```bash
 cd tests
 npm ci
-npm test          # 51 个套件，全部使用假数据与临时目录
+npm test          # 52 个套件，全部使用假数据与临时目录
 npm run lint      # ESLint
 npm run shot      # 重新生成预览截图到「测试下载/待办预览/」
 ```

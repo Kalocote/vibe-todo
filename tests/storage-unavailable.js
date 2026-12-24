@@ -115,7 +115,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
       input.value = "普通任务";
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-      const tasks = JSON.parse(localStorage.getItem("vibe-todo-tasks"));
+      const tasks = window.VibeTestState.tasks();
       return tasks.map(t => ({ text: t.text, repeat: t.repeat, priority: t.priority }));
     });
     check("连续添加第二条不会继承重复/优先级",
@@ -201,14 +201,14 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     await page.waitForFunction(() => !document.querySelector("#modal").hidden, { timeout: 5000 });
     await page.click("#modalOk");
     await page.waitForFunction(() => {
-      const raw = localStorage.getItem("vibe-todo-tasks");
+      const raw = window.VibeTestState.raw("tasks");
       if (!raw) return false;
       try { return JSON.parse(raw).length === 1; } catch { return false; }
     }, { timeout: 5000 });
     await new Promise(r => setTimeout(r, 80));
 
     const imported = await page.evaluate(() => {
-      const tasks = JSON.parse(localStorage.getItem("vibe-todo-tasks"));
+      const tasks = window.VibeTestState.tasks();
       return { len: tasks[0].text.length, text: tasks[0].text.slice(0, 2) };
     });
     check("导入超长文本被截断", imported.len > 0 && imported.len <= 500, JSON.stringify(imported));
@@ -217,7 +217,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     const quota = await page.evaluate(() => {
       const original = Storage.prototype.setItem;
       Storage.prototype.setItem = function (key, value) {
-        if (String(key).includes("vibe-todo-tasks") || String(key).includes("vibe-todo-folders")) {
+        if (key === window.VibeStore.stateKey) {
           throw new Error("QuotaExceededError");
         }
         return original.call(this, key, value);

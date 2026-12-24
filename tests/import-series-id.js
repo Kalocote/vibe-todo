@@ -43,7 +43,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     document.querySelector("#toastText").textContent.includes("已合并导入"), { timeout: 5000 });
 
   const after = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("vibe-todo-tasks")));
+    window.VibeTestState.tasks());
   const original = after.find(t => t.id === "r1");
   const imported = after.find(t => t.text === "假重复任务-副本");
   check("前置：合并导入为重复 id 分配了新 id",
@@ -57,7 +57,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
 
   await page.click('li[data-id="r1"] input[type="checkbox"]');
   const generated = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("vibe-todo-tasks")).filter(t => t.generatedFrom === "r1"));
+    window.VibeTestState.tasks().filter(t => t.generatedFrom === "r1"));
   check("完成原任务会照常生成下一条（不会被副本误判为已有待办）",
     original && generated.length === 1 && generated[0].text === "假重复任务",
     JSON.stringify(generated));

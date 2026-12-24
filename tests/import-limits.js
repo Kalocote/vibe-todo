@@ -53,7 +53,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     const blocked = await page.evaluate(() => ({
       title: document.querySelector("#modalTitle").textContent,
       message: document.querySelector("#modalMessage").textContent,
-      tasks: JSON.parse(localStorage.getItem("vibe-todo-tasks")).map(t => t.text),
+      tasks: window.VibeTestState.tasks().map(t => t.text),
     }));
     check("超大导入文件被拦下", blocked.title.includes("太大") || blocked.message.includes("5MB"),
       JSON.stringify(blocked));
@@ -150,7 +150,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
 
     // 模拟别的标签页同步：会触发 render()，但不该把焦点抢走
     await page.evaluate(() => {
-      window.dispatchEvent(new StorageEvent("storage", { key: "vibe-todo-tasks" }));
+      window.dispatchEvent(new StorageEvent("storage", { key: "vibe-todo-state" }));
     });
     await new Promise(r => setTimeout(r, 200));
 
@@ -178,7 +178,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     // 用“其他标签页同步”触发普通提示（不依赖内部函数名）
     async function triggerToast() {
       await page.evaluate(() => {
-        window.dispatchEvent(new StorageEvent("storage", { key: "vibe-todo-tasks" }));
+        window.dispatchEvent(new StorageEvent("storage", { key: "vibe-todo-state" }));
       });
       await page.waitForFunction(() => !document.querySelector("#toast").hidden, { timeout: 3000 });
     }

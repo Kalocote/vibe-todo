@@ -89,7 +89,7 @@ const appCode = fs.readFileSync(path.join(ROOT, "todo/app.js"), "utf8");
 
   await page.evaluate(() => document.querySelector("#toastAction").click());
   const restored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("vibe-todo-tasks")).some(t => t.id === "d1"));
+    window.VibeTestState.tasks().some(t => t.id === "d1"));
   check("撤销提示：悬停后仍可点击撤销恢复任务", restored, String(restored));
 
   // 3) 跨标签同步后清掉旧撤销状态

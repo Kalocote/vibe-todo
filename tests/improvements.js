@@ -17,8 +17,8 @@ async function main() {
 
   const url = `http://127.0.0.1:${port}/todo.html`;
   const stored = () => page.evaluate(() => ({
-    tasks: JSON.parse(localStorage.getItem("vibe-todo-tasks") || "[]"),
-    folders: JSON.parse(localStorage.getItem("vibe-todo-folders") || "[]"),
+    tasks: window.VibeTestState.tasks() || [],
+    folders: window.VibeTestState.folders() || [],
   }));
 
   const waitModal = () =>
@@ -222,7 +222,7 @@ async function main() {
     data.tasks.slice().sort((a, b) => a.order - b.order).map(t => t.id).join(",") === "t2,t1,t3",
     data.tasks.slice().sort((a, b) => a.order - b.order).map(t => t.id).join(","));
   check("方向键调整后自动切手动", await page.evaluate(() =>
-    localStorage.getItem("vibe-todo-sort") === "manual"));
+    window.VibeTestState.sort() === "manual"));
   check("调整后焦点仍在手柄上", await page.evaluate(() => {
     const active = document.activeElement;
     return active && active.classList.contains("drag-handle") &&

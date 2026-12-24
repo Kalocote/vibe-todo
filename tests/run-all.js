@@ -55,6 +55,7 @@ const suites = [
     "css-hygiene.js",
     "pwa.js",
     "data-model.js",
+    "storage-migration.js",
 ];
 
 if (require.main === module) {

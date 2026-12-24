@@ -230,7 +230,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
       htmlDark: document.documentElement.classList.contains("dark"),
       bodyDark: document.body.classList.contains("dark"),
       button: document.querySelector("#themeBtn").textContent,
-      stored: localStorage.getItem("vibe-theme"),
+      stored: window.VibeTestState.theme(),
       checked: document.querySelector("#settingDark").checked,
     }));
     check("在设置里切浅色会同步到页面和按钮",

@@ -30,7 +30,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   await page.reload({ waitUntil: "load" });
 
   const afterLoad = await page.evaluate(() => ({
-    stored: JSON.parse(localStorage.getItem("vibe-todo-tasks")),
+    stored: window.VibeTestState.tasks(),
     rows: [...document.querySelectorAll("#taskList li[data-id]")].map(li => ({
       id: li.dataset.id,
       text: li.querySelector(".task-main .text")?.textContent || "",
@@ -50,7 +50,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   const secondId = afterLoad.rows.find(row => row.text === "假任务乙")?.id;
   if (secondId) await page.click(`li[data-id="${secondId}"] input[type="checkbox"]`);
   const doneState = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("vibe-todo-tasks")).map(t => ({ id: t.id, text: t.text, done: t.done })));
+    window.VibeTestState.tasks().map(t => ({ id: t.id, text: t.text, done: t.done })));
   check("第二条任务可以单独完成",
     Boolean(secondId) &&
     doneState.find(t => t.id === secondId)?.done === true &&
@@ -72,7 +72,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   });
   const afterSync = await page.evaluate(() => ({
     rows: [...document.querySelectorAll("#taskList li[data-id]")].map(li => li.dataset.id),
-    ids: JSON.parse(localStorage.getItem("vibe-todo-tasks")).map(t => t.id),
+    ids: window.VibeTestState.tasks().map(t => t.id),
   }));
   check("跨标签同步的重复 id 也会被去重",
     new Set(afterSync.ids).size === 2 && new Set(afterSync.rows).size === 2,

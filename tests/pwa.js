@@ -43,6 +43,80 @@ if (manifest) {
             Boolean(icon) && Boolean(dims) && dims.width === size && dims.height === size,
             `${rel} ${dims ? `${dims.width}x${dims.height}` : "缺失"}`);
     }
+    const purposes = new Set(icons.flatMap(item =>
+        String(item.purpose || "").split(/\s+/).filter(Boolean)));
+    check("图标同时声明 any 与 maskable 用途",
+        purposes.has("any") && purposes.has("maskable"), [...purposes].join(","));
+    // maskable 图标会被系统裁成圆形等形状：白色对勾必须落在中央 80% 安全圆内
+    const whiteSafe = iconSafeZone(path.join(ROOT, "icons", "icon-192.png"));
+    check("maskable 安全区：白色对勾不超出中央 80% 圆",
+        whiteSafe.ok, whiteSafe.detail);
+}
+
+function iconSafeZone(file) {
+    const zlib = require("zlib");
+    const buf = fs.readFileSync(file);
+    const chunks = [];
+    let pos = 8;
+    let width = 0;
+    let height = 0;
+    let colorType = 6;
+    while (pos + 8 <= buf.length) {
+        const len = buf.readUInt32BE(pos);
+        const type = buf.toString("ascii", pos + 4, pos + 8);
+        const data = buf.subarray(pos + 8, pos + 8 + len);
+        if (type === "IHDR") {
+            width = data.readUInt32BE(0);
+            height = data.readUInt32BE(4);
+            colorType = data[9];
+        } else if (type === "IDAT") {
+            chunks.push(data);
+        }
+        pos += 12 + len;
+    }
+    const bpp = colorType === 6 ? 4 : 3;
+    const stride = width * bpp;
+    const raw = zlib.inflateSync(Buffer.concat(chunks));
+    const rows = [];
+    let prev = Buffer.alloc(stride);
+    let offset = 0;
+    for (let y = 0; y < height; y++) {
+        const filter = raw[offset++];
+        const line = Buffer.from(raw.subarray(offset, offset + stride));
+        offset += stride;
+        for (let x = 0; x < stride; x++) {
+            const a = x >= bpp ? line[x - bpp] : 0;
+            const b = prev[x];
+            const c = x >= bpp ? prev[x - bpp] : 0;
+            if (filter === 1) line[x] = (line[x] + a) & 255;
+            else if (filter === 2) line[x] = (line[x] + b) & 255;
+            else if (filter === 3) line[x] = (line[x] + ((a + b) >> 1)) & 255;
+            else if (filter === 4) {
+                const p = a + b - c;
+                const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+                const predictor = pa <= pb && pa <= pc ? a : (pb <= pc ? b : c);
+                line[x] = (line[x] + predictor) & 255;
+            }
+        }
+        rows.push(line);
+        prev = line;
+    }
+    const cx = width / 2, cy = height / 2, safeRadius = width * 0.4;
+    let maxDist = 0;
+    let whiteCount = 0;
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const i = x * bpp;
+            if (rows[y][i] > 240 && rows[y][i + 1] > 240 && rows[y][i + 2] > 240) {
+                whiteCount++;
+                maxDist = Math.max(maxDist, Math.hypot(x - cx, y - cy));
+            }
+        }
+    }
+    return {
+        ok: whiteCount > 0 && maxDist <= safeRadius,
+        detail: `白色像素 ${whiteCount}，最远 ${maxDist.toFixed(1)}px / 安全半径 ${safeRadius.toFixed(1)}px`,
+    };
 }
 
 // ---------- 2. 页面挂载与脚本注册 ----------

@@ -47,17 +47,15 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     };
   });
   check("一次 setState 写出完整状态快照",
-    Boolean(written.state) &&
-    written.state.tasks === written.legacyTasks &&
-    written.state.folders === written.legacyFolders &&
-    written.state.sort === "manual" &&
-    written.state.theme === "dark",
+    Boolean(written.state) && written.state.schemaVersion === 2 &&
+    JSON.parse(written.state.tasks)[0].text === "原子任务" &&
+    JSON.parse(written.state.folders)[0].name === "工作" &&
+    written.state.sort === "manual" && written.state.theme === "dark",
     String(written.raw));
-  check("快照里的字段同步镜像到旧 key",
-    JSON.parse(written.legacyTasks)[0].text === "原子任务" &&
-    JSON.parse(written.legacyFolders)[0].name === "工作" &&
-    written.legacySort === "manual" && written.legacyTheme === "dark",
-    JSON.stringify(written.legacyTasks));
+  check("只保留共享主题镜像，业务旧 key 不再写入",
+    written.legacyTasks === null && written.legacyFolders === null &&
+    written.legacySort === null && written.legacyTheme === "dark",
+    JSON.stringify(written));
 
   // 旧 folders key 丢失时，仍要从单一快照恢复，不能把任务归到未分类
   await page.evaluate(() => localStorage.removeItem("vibe-todo-folders"));
@@ -81,9 +79,9 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     state: JSON.parse(localStorage.getItem("vibe-todo-state")),
     legacySort: localStorage.getItem("vibe-todo-sort"),
   }));
-  check("界面改排序后快照整体更新且旧 key 跟着变",
+  check("界面改排序后快照整体更新且不回写业务旧 key",
     afterChange.state && afterChange.state.sort === "auto" &&
-    afterChange.legacySort === "auto" &&
+    afterChange.legacySort === null &&
     JSON.parse(afterChange.state.tasks)[0].text === "原子任务" &&
     JSON.parse(afterChange.state.folders)[0].name === "工作",
     JSON.stringify(afterChange));

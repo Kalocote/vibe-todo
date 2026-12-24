@@ -25,8 +25,8 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   await page.reload({ waitUntil: "load" });
 
   const snapshot = () => page.evaluate(() => ({
-    stored: localStorage.getItem("vibe-todo-tasks"),
-    folders: localStorage.getItem("vibe-todo-folders"),
+    stored: window.VibeTestState.raw("tasks"),
+    folders: window.VibeTestState.raw("folders"),
     rows: [...document.querySelectorAll("#taskList li[data-id]")].map(li => li.dataset.id),
     title: document.querySelector("#modalTitle").textContent,
     message: document.querySelector("#modalMessage").textContent,

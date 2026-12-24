@@ -22,8 +22,8 @@ async function main() {
 
   const url = `http://127.0.0.1:${port}/todo.html`;
   const stored = () => page.evaluate(() => ({
-    tasks: JSON.parse(localStorage.getItem("vibe-todo-tasks") || "[]"),
-    folders: JSON.parse(localStorage.getItem("vibe-todo-folders") || "[]"),
+    tasks: window.VibeTestState.tasks() || [],
+    folders: window.VibeTestState.folders() || [],
   }));
 
   const addTask = (text, { priority = "medium", due = "", repeat = "none" } = {}) =>

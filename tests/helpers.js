@@ -6,6 +6,39 @@ const puppeteer = require("puppeteer-core");
 const ROOT = path.resolve(__dirname, "..");
 const DEFAULT_VIEWPORT = { width: 1200, height: 900, deviceScaleFactor: 1 };
 
+// 测试读取状态统一走单一快照，旧键仅作回退；与 storage.js 的读取优先级一致。
+const STATE_PROBE = `(() => {
+  const SNAPSHOT = "vibe-todo-state";
+  const LEGACY = {
+    tasks: "vibe-todo-tasks", folders: "vibe-todo-folders",
+    sort: "vibe-todo-sort", theme: "vibe-theme",
+  };
+  function snapshot() {
+    try { return JSON.parse(localStorage.getItem(SNAPSHOT)) || {}; } catch { return {}; }
+  }
+  window.VibeTestState = {
+    raw(field) {
+      const legacy = LEGACY[field];
+      const fromLegacy = legacy ? localStorage.getItem(legacy) : null;
+      if (fromLegacy !== null) return fromLegacy;
+      const s = snapshot();
+      return Object.prototype.hasOwnProperty.call(s, field) ? s[field] : null;
+    },
+    parsed(field) {
+      const value = this.raw(field);
+      return value === null || value === undefined ? null : JSON.parse(value);
+    },
+    tasks() { return this.parsed("tasks"); },
+    folders() { return this.parsed("folders"); },
+    sort() { return this.raw("sort"); },
+    theme() { return this.raw("theme"); },
+  };
+})();`;
+
+async function installProbe(page) {
+  await page.evaluateOnNewDocument(STATE_PROBE);
+}
+
 function createServer(rootFile) {
   return http.createServer((req, res) => {
     const urlPath = decodeURIComponent(req.url.split("?")[0]);
@@ -54,7 +87,11 @@ async function launchBrowser() {
     });
     const context = await browser.createBrowserContext();
     return {
-      newPage: () => context.newPage(),
+      newPage: async () => {
+        const page = await context.newPage();
+        await installProbe(page);
+        return page;
+      },
       pages: () => context.pages(),
       close: async () => {
         await context.close();
@@ -63,12 +100,22 @@ async function launchBrowser() {
     };
   }
 
-  return puppeteer.launch({
+  const browser = await puppeteer.launch({
     executablePath: process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     headless: true,
     defaultViewport: DEFAULT_VIEWPORT,
     args: process.env.PUPPETEER_ARGS ? process.env.PUPPETEER_ARGS.split(/\s+/).filter(Boolean) : [],
   });
+  return {
+    newPage: async () => {
+      const page = await browser.newPage();
+      await installProbe(page);
+      return page;
+    },
+    pages: () => browser.pages(),
+    wsEndpoint: () => browser.wsEndpoint(),
+    close: () => browser.close(),
+  };
 }
 
 async function closeBrowser(browser) {

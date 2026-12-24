@@ -30,7 +30,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   await page.click('.filter[data-filter="active"]');
   const before = await page.evaluate(() => ({
     select: document.querySelector("#sortMode").value,
-    stored: localStorage.getItem("vibe-todo-sort"),
+    stored: window.VibeTestState.sort(),
   }));
   check("前置：排序模式为自动", before.select === "auto" && before.stored === "auto",
     JSON.stringify(before));
@@ -42,7 +42,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     window.saveSortMode();
     return {
       select: document.querySelector("#sortMode").value,
-      stored: localStorage.getItem("vibe-todo-sort"),
+      stored: window.VibeTestState.sort(),
     };
   });
   check("无效拖拽后：排序模式仍为自动，界面/存储与内存一致",
@@ -54,7 +54,7 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
   await page.keyboard.press("Enter");
   const orders = await page.evaluate(() => {
     const map = Object.fromEntries(
-      JSON.parse(localStorage.getItem("vibe-todo-tasks")).map(t => [t.id, t.order]));
+      window.VibeTestState.tasks().map(t => [t.id, t.order]));
     return { a: map.a, b: map.b, c: map.c };
   });
   check("无效拖拽后：原有任务 order 未被冻结修改",
