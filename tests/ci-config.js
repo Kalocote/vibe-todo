@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "..");
 const results = [];
 function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra }); }
 
@@ -17,7 +17,7 @@ check("工作流会在 push 时运行", /\bpush\b/.test(yaml));
 check("工作流会在 pull_request 时运行", /pull_request/.test(yaml));
 check("工作流会安装 Node 依赖", /npm ci/.test(yaml), "应使用 npm ci 保证依赖一致");
 check("工作流会运行 npm test", /npm test/.test(yaml));
-check("工作流指定 tests/todo 目录", /tests\/todo/.test(yaml));
+check("工作流指定 tests 目录", /working-directory:\s*tests\s*$/m.test(yaml));
 check("工作流设置 CHROME_PATH", /CHROME_PATH/.test(yaml));
 check("工作流设置 PUPPETEER_ARGS（CI 需要 no-sandbox）", /PUPPETEER_ARGS/.test(yaml));
 

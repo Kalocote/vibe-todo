@@ -3,7 +3,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "..");
 const results = [];
 function check(name, ok, extra) {
     results.push({ name, ok: Boolean(ok), extra });
@@ -98,7 +98,7 @@ check("package-lock.json 已入库", fs.existsSync(path.join(__dirname, "package
 
 // 3. 所有回归套件都在仓库里
 const missing = suites.filter(name => !fs.existsSync(path.join(__dirname, name)));
-check(`${suites.length} 个回归套件都在 tests/todo`, missing.length === 0, missing.join(","));
+check(`${suites.length} 个回归套件都在 tests`, missing.length === 0, missing.join(","));
 
 const runner = fs.readFileSync(path.join(__dirname, "run-all.js"), "utf8");
 const missingFromRunner = suites.filter(name => !runner.includes(`"${name}"`));

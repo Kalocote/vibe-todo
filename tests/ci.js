@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "..");
 const results = [];
 function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra }); }
 
@@ -24,7 +24,7 @@ const pathBlocks = [...yaml.matchAll(/^ {4}paths:\n((?: {6}- .+\n?)+)/gm)].map(m
 const requiredPaths = [
   "todo.html", "index.html", "style.css", "theme.js", "storage.js",
   "manifest.webmanifest", "sw.js", "pwa.js", "icons/**",
-  "todo/**", "tests/todo/**",
+  "todo/**", "tests/**",
 ];
 check("工作流里有两个 paths 清单（push 与 pull_request）",
   pathBlocks.length === 2, String(pathBlocks.length));

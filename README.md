@@ -10,12 +10,12 @@
 
 - `index.html`：Pages 根路径，自动跳到 `todo.html`
 - `todo.html`：待办清单页面；主题按钮放在页面标题行右侧，不设回作品站的链接
-- `todo/app.js` / `todo/logic.js`：页面交互与纯逻辑（排序、筛选、重复任务、智能视图等）
+- `todo/logic.js` / `todo/ui.js` / `todo/app.js`：纯逻辑（排序、筛选、重复任务）、弹窗与提示条、页面交互
 - `storage.js`：本地存储单一快照 `vibe-todo-state`（带 `schemaVersion`），旧存储键作为兼容镜像；任务时间字段 `createdAt` / `completedAt` 为可空 ISO 字符串
 - `theme.js`：深浅色切换与跨标签同步
 - `style.css`：本仓独立维护的样式
 - `manifest.webmanifest`、`sw.js`、`pwa.js`、`icons/`：PWA 应用名片、版本化离线缓存、注册脚本与图标（可装到主屏、断网可用）
-- `tests/todo/`：浏览器回归测试、截图脚本与说明
+- `tests/`：浏览器回归测试、截图脚本与说明
 - `.github/workflows/todo-tests.yml`：push / PR 到 `main` 时运行 ESLint 与全量浏览器测试
 
 ## 本地运行
@@ -32,7 +32,7 @@ python3 -m http.server 8000
 ## 测试
 
 ```bash
-cd tests/todo
+cd tests
 npm ci
 npm test          # 51 个套件，全部使用假数据与临时目录
 npm run lint      # ESLint

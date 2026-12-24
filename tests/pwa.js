@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const helpers = require("./helpers.js");
 
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "..");
 const results = [];
 function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra }); }
 function read(rel) {
@@ -76,7 +76,8 @@ const assetsBlock = sw.match(/const ASSETS\s*=\s*\[([\s\S]*?)\];/);
 const assets = assetsBlock ? [...assetsBlock[1].matchAll(/["']([^"']+)["']/g)].map(m => m[1]) : [];
 check("sw.js 预缓存清单覆盖页面骨架、样式与图标",
     ["./index.html", "./todo.html", "./style.css", "./storage.js", "./theme.js",
-        "./todo/logic.js", "./todo/app.js", "./manifest.webmanifest", "./icons/icon-192.png",
+        "./todo/logic.js", "./todo/ui.js", "./todo/app.js",
+        "./manifest.webmanifest", "./icons/icon-192.png",
         "./icons/icon-512.png"].every(a => assets.includes(a)), assets.join(","));
 check("sw.js 预缓存的每个文件都存在",
     assets.length > 0 && assets.every(a => fs.existsSync(path.join(ROOT, a.replace(/^\.\//, "")))));

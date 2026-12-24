@@ -6,7 +6,7 @@
         "test": "node run-all.js",
         "test:one": "node",
         "shot": "node screenshots.js",
-        "lint": "cd ../.. && tests/todo/node_modules/.bin/eslint ."
+        "lint": "cd .. && tests/node_modules/.bin/eslint ."
     },
     "dependencies": {
         "puppeteer-core": "26.3.0"

@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const puppeteer = require("puppeteer-core");
 
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "..");
 const DEFAULT_VIEWPORT = { width: 1200, height: 900, deviceScaleFactor: 1 };
 
 function createServer(rootFile) {

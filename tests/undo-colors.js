@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const helpers = require("./helpers.js");
 
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "..");
 const results = [];
 function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra }); }
 

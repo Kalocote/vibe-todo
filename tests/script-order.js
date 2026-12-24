@@ -2,21 +2,28 @@ const fs = require("fs");
 const path = require("path");
 const helpers = require("./helpers.js");
 
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "..");
 const results = [];
 function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra }); }
 
 const pageHtml = fs.readFileSync(path.join(ROOT, "todo.html"), "utf8");
 const appPath = path.join(ROOT, "todo/app.js");
+const uiPath = path.join(ROOT, "todo/ui.js");
 const appCode = fs.existsSync(appPath) ? fs.readFileSync(appPath, "utf8") : "";
+const uiCode = fs.existsSync(uiPath) ? fs.readFileSync(uiPath, "utf8") : "";
 
 const scripts = [...pageHtml.matchAll(/<script(?:\s+src="([^"]+)")?[^>]*>/g)]
   .map(m => m[1] || "inline");
-const expectedOrder = ["storage.js", "theme.js", "todo/logic.js", "todo/app.js", "pwa.js"];
+const expectedOrder = ["storage.js", "theme.js", "todo/logic.js", "todo/ui.js", "todo/app.js", "pwa.js"];
 check("todo.html 加载顺序正确", scripts.join(",") === expectedOrder.join(","),
   scripts.join(","));
 check("页面内不再保留大段内联脚本",
   scripts.filter(s => s === "inline").length === 0, scripts.join(","));
+check("弹窗与 toast 已抽到 todo/ui.js",
+  uiCode.includes("function showToast(") && uiCode.includes("function openModal(") &&
+  uiCode.includes("function askChoice(") &&
+  !appCode.includes("function showToast(") && !appCode.includes("function openModal("),
+  `ui=${uiCode.length} app=${appCode.length}`);
 check("app.js 已抽出关键入口",
   appCode.includes("function render()") &&
   appCode.includes("function importTasks(file)") &&

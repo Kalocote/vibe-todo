@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const helpers = require("./helpers.js");
 
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "..");
 const results = [];
 function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra }); }
 
@@ -11,7 +11,8 @@ const noComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
 // 只取选择器部分，避免把声明值里的 #ffffff 当成 id
 const selectors = noComments.split("{").map(part => part.slice(part.lastIndexOf("}") + 1)).join("\n");
 const tokens = [...new Set([...selectors.matchAll(/[.#]([A-Za-z][\w-]*)/g)].map(m => m[1]))];
-const sources = ["index.html", "todo.html", "storage.js", "theme.js", "todo/app.js", "todo/logic.js"]
+const sources = ["index.html", "todo.html", "storage.js", "theme.js",
+  "todo/logic.js", "todo/ui.js", "todo/app.js", "pwa.js"]
   .map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
 const escapeRegExp = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const unused = tokens.filter(t => !new RegExp(`(?<![\\w-])${escapeRegExp(t)}(?![\\w-])`).test(sources));

@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const helpers = require("./helpers.js");
 
-const ROOT = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(ROOT, "测试下载", "待办预览");
 fs.mkdirSync(OUT, { recursive: true });
 

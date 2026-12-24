@@ -46,8 +46,21 @@ module.exports = [
         },
     },
     {
-        files: ["tests/todo/**/*.js"],
+        files: ["tests/**/*.js"],
         languageOptions: { globals: testGlobals },
+    },
+    {
+        // ui.js 与 app.js 是同页加载的经典脚本，顶层声明互相可见；单文件 lint 时显式列出
+        files: ["todo/ui.js", "todo/app.js"],
+        languageOptions: {
+            globals: Object.assign({}, baseGlobals, globalsObject([
+                "undoState", "toastTimer", "settingDark",
+                "showToast", "hideToast", "pauseToast", "resumeToast",
+                "openModal", "closeModal", "askText", "askConfirm", "askChoice", "showAlert",
+                "isComposing", "syncAddPanelHeight", "clearUndoState",
+            ])),
+        },
+        rules: { "no-redeclare": ["error", { builtinGlobals: false }] },
     },
     {
         files: ["sw.js"],

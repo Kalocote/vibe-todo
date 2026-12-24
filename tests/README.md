@@ -17,7 +17,7 @@ export CHROME_PATH="/path/to/Google Chrome"
 ## 安装依赖
 
 ```bash
-cd tests/todo
+cd tests
 npm install
 ```
 
