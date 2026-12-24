@@ -7,9 +7,9 @@
 - `todo.html`：页面入口；仓库根目录的 `index.html` 会把 Pages 根路径转到这里。
 - `todo/app.js`：页面交互，负责渲染、筛选、拖拽、导入导出与撤销。
 - `todo/logic.js`：读档整理、重复日期、排序、智能视图等纯逻辑，浏览器和 Node 测试共用。
-- `storage.js`、`theme.js`、`style.css`：从原作品站复制过来的共享实现，本仓独立维护；与作品站同源（kalocote.github.io），共享 localStorage：老数据自动继承，主题互通。
+- `storage.js`、`theme.js`、`style.css`：从原作品站复制过来的共享实现，本仓独立维护；与作品站同源（kalocote.github.io），共享 localStorage：老数据自动继承，主题互通。快照 `vibe-todo-state` 带 `schemaVersion: 1`，任务含可空 `createdAt` / `completedAt`；旧数据读档补 `null`，不伪造时间。
 - `manifest.webmanifest`、`sw.js`、`pwa.js`、`icons/`：PWA 配置、版本化离线缓存、注册脚本与图标；修改静态资源时把 `sw.js` 的 `CACHE_NAME` 版本号 +1，旧缓存会在 activate 时清理。
-- `tests/todo/`：50 个浏览器回归套件、共享 server/Chrome 脚手架、截图脚本与说明。
+- `tests/todo/`：51 个浏览器回归套件、共享 server/Chrome 脚手架、截图脚本与说明。
 - `.github/workflows/todo-tests.yml`：push / PR 到 `main` 时执行 ESLint 与全量浏览器测试。
 
 ## 线上地址

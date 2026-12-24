@@ -3,6 +3,9 @@
 (function () {
     const memory = new Map();
     const STATE_KEY = "vibe-todo-state";
+    // 快照格式版本：无版本号的旧快照按 0 处理，读取时统一升到当前版本；
+    // 遇到更高版本的快照则拒绝覆写，避免旧代码丢掉新字段。
+    const SCHEMA_VERSION = 1;
     const LEGACY_FIELDS = {
         "vibe-todo-tasks": "tasks",
         "vibe-todo-folders": "folders",
@@ -90,6 +93,7 @@
 
     // 旧数据分散在四个 key 里；快照是原子写入的完整副本，旧 key 仍是兼容镜像。
     // 读取时镜像优先：老代码/测试直接改了镜像也能立刻生效；镜像缺失才回落到快照。
+    // 按 schemaVersion 分支：0（无版本号的老快照）与 1 字段布局一致，统一补齐版本号。
     function readState() {
         const merged = {};
         const raw = get(STATE_KEY);
@@ -97,7 +101,12 @@
             try {
                 const data = JSON.parse(raw);
                 if (data && typeof data === "object" && !Array.isArray(data)) {
+                    const version = Number.isInteger(data.schemaVersion) ? data.schemaVersion : 0;
+                    if (version > SCHEMA_VERSION) {
+                        return { schemaVersion: version, futureSchema: true };
+                    }
                     for (const field of Object.keys(data)) merged[field] = data[field];
+                    merged.schemaVersion = SCHEMA_VERSION;
                 }
             } catch (error) {
                 console.warn("本地状态快照损坏，改从旧 key 读取：", error);
@@ -107,6 +116,7 @@
             const value = get(key);
             if (value !== null) merged[LEGACY_FIELDS[key]] = value;
         }
+        merged.schemaVersion = SCHEMA_VERSION;
         return merged;
     }
 
@@ -123,7 +133,12 @@
     // 一次写入完整快照；旧 key 只是兼容镜像，真正权威是 STATE_KEY。
     function setState(patch) {
         // 每次写都从当前存储重新合并：老代码/测试直接改了镜像字段也不会被旧缓存覆盖
-        const next = Object.assign({}, readState(), patch);
+        const current = readState();
+        if (current.futureSchema === true) {
+            console.warn("本地快照来自更新版本，拒绝用旧格式覆写");
+            return false;
+        }
+        const next = Object.assign({}, current, patch, { schemaVersion: SCHEMA_VERSION });
         state = next;
         const ok = set(STATE_KEY, JSON.stringify(next));
         for (const key of Object.keys(LEGACY_FIELDS)) {
@@ -138,7 +153,9 @@
         const field = LEGACY_FIELDS[key];
         if (!field) return null;
         const next = Object.assign({}, readState());
+        if (next.futureSchema === true) return null;
         next[field] = value;
+        next.schemaVersion = SCHEMA_VERSION;
         state = next;
         set(STATE_KEY, JSON.stringify(next));
         return field;
@@ -152,6 +169,7 @@
         set: set,
         remove: remove,
         stateKey: STATE_KEY,
+        schemaVersion: SCHEMA_VERSION,
         getState: getState,
         reloadState: reloadState,
         setState: setState,

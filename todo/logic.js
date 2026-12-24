@@ -5,6 +5,7 @@
     if (root) root.TodoLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
     const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+    const ISO_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
     const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
     const PRIORITY_LABEL = { high: "高", medium: "中", low: "低" };
     const REPEAT_LABEL = { none: "", daily: "每天", weekly: "每周", monthly: "每月" };
@@ -49,6 +50,13 @@
         return `${now.getFullYear()}-${month}-${day}`;
     }
 
+    // 时间字段只接受 ISO 字符串并统一成 UTC；老数据或坏值一律补 null，不伪造时间
+    function normalizeTimestamp(value) {
+        if (typeof value !== "string" || !ISO_TIME_PATTERN.test(value)) return null;
+        const ms = Date.parse(value);
+        return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+    }
+
     function normalizeTask(raw, options) {
         if (!raw || typeof raw !== "object") return null;
 
@@ -86,6 +94,8 @@
             anchorDay: Number.isInteger(raw.anchorDay) && raw.anchorDay >= 1 && raw.anchorDay <= 31
                 ? raw.anchorDay
                 : null,
+            createdAt: normalizeTimestamp(raw.createdAt),
+            completedAt: normalizeTimestamp(raw.completedAt),
         };
     }
 
@@ -171,6 +181,7 @@
         parseDateString: parseDateString,
         formatDate: formatDate,
         todayString: todayString,
+        normalizeTimestamp: normalizeTimestamp,
         normalizeTask: normalizeTask,
         nextDueInfo: nextDueInfo,
         sortTasks: sortTasks,
