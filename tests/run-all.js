@@ -58,6 +58,7 @@ const suites = [
     "storage-migration.js",
     "timeline.js",
     "polish.js",
+    "filter-combo.js",
 ];
 
 if (require.main === module) {

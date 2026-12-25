@@ -289,6 +289,7 @@ html.dark input:focus, html.dark select:focus {
 
 .toolbar { display: flex; gap: 10px; margin-top: 14px; align-items: center; }
 .todo-main .toolbar { margin-top: 0; }
+#resetFilters { flex: none; }
 
 /* 主区标题：让用户不靠左栏也知道当前在哪个列表 */
 .list-head {

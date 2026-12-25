@@ -8,6 +8,7 @@ const searchInput = document.querySelector("#searchInput");
 const searchWrap = document.querySelector("#searchWrap");
 const searchToggle = document.querySelector("#searchToggle");
 const searchClear = document.querySelector("#searchClear");
+const resetFiltersBtn = document.querySelector("#resetFilters");
 const priorityFilter = document.querySelector("#priorityFilter");
 const sortModeSelect = document.querySelector("#sortMode");
 const folderChips = document.querySelector("#folderChips");
@@ -1154,6 +1155,12 @@ function matchesCurrentScope(task) {
     return true;
 }
 
+function hasActiveFilters() {
+    return currentFolder !== "all" || priorityFilter.value !== "all" ||
+        currentFilter !== "all" || currentSmart !== "all" ||
+        searchInput.value.trim() !== "";
+}
+
 function updateFilterCounts() {
     // 状态计数跟随当前文件夹/优先级/搜索范围，避免“当前列表只有 1 项”却显示全局数字
     const scoped = tasks.filter(matchesCurrentScope);
@@ -1318,6 +1325,7 @@ function render() {
         firstDone.appendChild(doneLabel);
     }
 
+    resetFiltersBtn.hidden = !hasActiveFilters();
     updateFilterCounts();
     syncFilterButtons();
     updateFolderCounts();
@@ -1527,8 +1535,13 @@ searchClear.addEventListener("click", function () {
 });
 
 // 不在输入框里时，按 / 直接唤出搜索
+resetFiltersBtn.addEventListener("click", resetFilters);
+
 document.addEventListener("keydown", function (event) {
     if (event.key !== "/") return;
+    // 弹窗打开时不要把焦点抢到背后的搜索框；带修饰键的斜杠也不是搜索快捷键
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!document.querySelector("#modal").hidden) return;
     const el = document.activeElement;
     const tag = el ? el.tagName : "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (el && el.isContentEditable)) return;
