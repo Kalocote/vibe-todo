@@ -1,7 +1,7 @@
 /* Service Worker：缓存静态页面骨架以支持离线打开；任务数据仍在同源 localStorage */
 const CACHE_PREFIX = "vibe-todo-";
 // 上线改了样式或脚本就把版本号 +1，activate 会自动清掉旧缓存
-const CACHE_NAME = "vibe-todo-v6";
+const CACHE_NAME = "vibe-todo-v7";
 const ASSETS = [
     "./",
     "./index.html",
@@ -29,10 +29,21 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
     event.waitUntil(
         caches.keys()
-            .then(keys => Promise.all(keys
-                .filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
-                .map(key => caches.delete(key))))
-            .then(() => self.clients.claim())
+            .then(keys => {
+                const stale = keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME);
+                return Promise.all(stale.map(key => caches.delete(key)))
+                    .then(() => self.clients.claim())
+                    .then(() => {
+                        // 只有在替换旧缓存时才通知；首次安装不该弹更新提示
+                        if (stale.length === 0) return;
+                        return self.clients.matchAll({ type: "window", includeUncontrolled: true })
+                            .then(clients => {
+                                for (const client of clients) {
+                                    client.postMessage({ type: "VIBE_UPDATE_READY" });
+                                }
+                            });
+                    });
+            })
     );
 });
 

@@ -132,6 +132,9 @@ const pwa = read("pwa.js");
 check("pwa.js 注册 ./sw.js 并限定同源 scope",
     /navigator\.serviceWorker\.register\(\s*["']\.\/sw\.js["']/.test(pwa) &&
     /scope:\s*["']\.\/["']/.test(pwa));
+check("pwa.js 收到新版本消息后给出刷新入口",
+    /VIBE_UPDATE_READY/.test(pwa) && /addEventListener\(["']message["']/.test(pwa) &&
+    /location\.reload/.test(pwa));
 
 // ---------- 3. Service Worker：版本化缓存 + activate 清旧 + 网络优先 ----------
 const sw = read("sw.js");
@@ -139,6 +142,8 @@ const versionMatch = sw.match(/CACHE_NAME\s*=\s*["'](vibe-todo-v\d+)["']/);
 check("sw.js 使用带版本号的缓存名", Boolean(versionMatch), versionMatch ? versionMatch[1] : sw.slice(0, 120));
 check("sw.js 在 activate 阶段清理旧版本缓存",
     /"activate"/.test(sw) && /caches\.keys\(\)/.test(sw) && /caches\.delete\(/.test(sw));
+check("sw.js 清理旧缓存后通知页面有新版本",
+    /VIBE_UPDATE_READY/.test(sw) && /clients\.matchAll/.test(sw) && /postMessage/.test(sw));
 check("sw.js 网络优先并在失败时回退缓存",
     /"fetch"/.test(sw) && /fetch\(request\)/.test(sw) && /caches\.match\(request\)/.test(sw) &&
     /respondWith\(/.test(sw));
@@ -206,6 +211,27 @@ check("sw.js 预缓存的每个文件都存在",
         !ready.keys.includes(staleName) && ready.keys.some(k => /^vibe-todo-v\d+$/.test(k)),
         JSON.stringify(ready.keys));
     check("当前版本缓存已预装页面骨架与图标", ready.cachedCount >= 10, String(ready.cachedCount));
+
+    // 旧缓存被清理说明这是一次升级：应提示用户刷新以加载新版页面
+    await page.waitForFunction(() =>
+        document.querySelector("#toastText").textContent.includes("新版本") &&
+        !document.querySelector("#toastAction").hidden, { timeout: 3000 });
+    const updateToast = await page.evaluate(() => ({
+        text: document.querySelector("#toastText").textContent,
+        action: document.querySelector("#toastAction").textContent,
+        visible: !document.querySelector("#toast").hidden,
+    }));
+    check("检测到新版本时提示刷新，不静默停留在旧页面",
+        updateToast.visible && updateToast.action.includes("刷新"),
+        JSON.stringify(updateToast));
+
+    await page.evaluate(() => { window.__beforeUpdateReload = true; });
+    await Promise.all([
+        page.waitForNavigation({ waitUntil: "load" }),
+        page.click("#toastAction"),
+    ]);
+    check("点击提示里的刷新按钮会重新加载页面",
+        await page.evaluate(() => window.__beforeUpdateReload !== true));
 
     // manifest 与图标通过本地 HTTP 正常提供
     const manifestRes = await page.evaluate(async () => {
