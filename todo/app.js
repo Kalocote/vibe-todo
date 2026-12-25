@@ -751,17 +751,14 @@ function renderFolders() {
 }
 
 function updateFolderCounts() {
+    // 单遍统计后按文件夹取值，避免每个列表都把全部任务扫一遍
+    const byFolder = new Map();
+    for (const task of tasks) {
+        byFolder.set(task.folderId, (byFolder.get(task.folderId) || 0) + 1);
+    }
     for (const el of folderChips.querySelectorAll(".folder-count")) {
         const value = el.dataset.folder;
-        let count;
-        if (value === "all") {
-            count = tasks.length;
-        } else if (value === "") {
-            count = tasks.filter(t => t.folderId === "").length;
-        } else {
-            count = tasks.filter(t => t.folderId === value).length;
-        }
-        el.textContent = count;
+        el.textContent = value === "all" ? tasks.length : (byFolder.get(value) || 0);
     }
 }
 
@@ -1206,6 +1203,30 @@ function resetFilters() {
     setSearchOpen(false);
 }
 
+// 提示区文案集中生成：渲染与网络状态变化共用，保证统计与离线提示同步
+function hintText() {
+    const remaining = tasks.filter(t => !t.done).length;
+    const done = tasks.length - remaining;
+    const overdue = tasks.filter(
+        t => !t.done && t.due !== "" && t.due < todayString()
+    ).length;
+
+    let text = tasks.length === 0
+        ? "支持截止日期、重复、任务列表和搜索"
+        : `未完成 ${remaining} · 已完成 ${done}`;
+    if (tasks.length > 0) {
+        text += ` · 本周完成 ${window.TodoLogic.completedInWeek(tasks, todayString())}`;
+    }
+    if (overdue > 0) text += ` · 逾期 ${overdue}`;
+    if (!window.VibeStore.available) {
+        text += " · 浏览器存储不可用，改动不会保存";
+    }
+    if (navigator.onLine === false) {
+        text += " · 离线中，仍可正常编辑";
+    }
+    return text;
+}
+
 function render() {
     const active = document.activeElement;
     const activeInList = active && list.contains(active);
@@ -1303,23 +1324,7 @@ function render() {
     updateFolderTitle();
     listCount.textContent = `共 ${shown.length} 项`;
 
-    const remaining = tasks.filter(t => !t.done).length;
-    const done = tasks.length - remaining;
-    const overdue = tasks.filter(
-        t => !t.done && t.due !== "" && t.due < todayString()
-    ).length;
-
-    let text = tasks.length === 0
-        ? "支持截止日期、重复、任务列表和搜索"
-        : `未完成 ${remaining} · 已完成 ${done}`;
-    if (tasks.length > 0) {
-        text += ` · 本周完成 ${window.TodoLogic.completedInWeek(tasks, todayString())}`;
-    }
-    if (overdue > 0) text += ` · 逾期 ${overdue}`;
-    if (!window.VibeStore.available) {
-        text += " · 浏览器存储不可用，改动不会保存";
-    }
-    hint.textContent = text;
+    hint.textContent = hintText();
 
     if (wasEditing) {
         const edit = list.querySelector(".edit-text");
@@ -1565,6 +1570,7 @@ clearBtn.addEventListener("click", async function () {
             ],
             "清除",
             "old",
+            "清除范围",
         );
         if (!choice) return;
         removal = choice === "all" ? doneTasks : older;
@@ -1701,7 +1707,8 @@ function importTasks(file) {
                     },
                 ],
                 "开始导入",
-                "merge"
+                "merge",
+                "导入方式"
             );
             if (!mode) return;
 
@@ -1813,6 +1820,13 @@ window.addEventListener("storage", function (event) {
         syncFromStorage();
     }
 });
+
+// 断网/恢复联网只更新提示区，不重绘任务列表
+for (const eventName of ["online", "offline"]) {
+    window.addEventListener(eventName, function () {
+        hint.textContent = hintText();
+    });
+}
 
 setTab("folders");
 syncSearchState(false);

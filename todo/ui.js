@@ -136,6 +136,7 @@ function captureModalState() {
         messageHidden: modalMessage.hidden,
         choicesHidden: modalChoices.hidden,
         choicesHtml: modalChoices.innerHTML,
+        choicesLabel: modalChoices.getAttribute("aria-label"),
         inputHidden: modalInput.hidden,
         inputValue: modalInput.value,
         inputPlaceholder: modalInput.placeholder,
@@ -171,6 +172,7 @@ function restoreModalState(state) {
     modalMessage.hidden = state.messageHidden;
     modalChoices.innerHTML = state.choicesHtml;
     modalChoices.hidden = state.choicesHidden;
+    modalChoices.setAttribute("aria-label", state.choicesLabel || "选项");
     modalInput.hidden = state.inputHidden;
     modalInput.value = state.inputValue;
     modalInput.placeholder = state.inputPlaceholder;
@@ -262,6 +264,9 @@ function openModal(options) {
             ? options.value
             : (choices[0] && choices[0].value);
         fillModalChoices(choices, selectedValue);
+        // 单选组复用在导入与清除等不同场景，标签随场景更新，避免读屏误报成「导入方式」
+        modalChoices.setAttribute("aria-label",
+            options.choiceLabel || (options.title ? `${options.title}的选项` : "选项"));
 
         const hasInput = Boolean(options.input);
         const hasSettings = Boolean(options.settings);
@@ -373,13 +378,14 @@ function askConfirm(title, message, okText) {
     });
 }
 
-function askChoice(title, message, choices, okText, value) {
+function askChoice(title, message, choices, okText, value, choiceLabel) {
     return openModal({
         title: title,
         message: message,
         choices: choices,
         okText: okText || "确定",
         value: value,
+        choiceLabel: choiceLabel,
     });
 }
 

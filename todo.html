@@ -119,7 +119,7 @@
             <ul class="task-list" id="taskList"></ul>
 
             <div class="todo-footer">
-                <p class="hint" id="hint"></p>
+                <p class="hint" id="hint" role="status" aria-live="polite"></p>
                 <button id="clearDone" class="btn-secondary btn-small" type="button">清除已完成</button>
             </div>
 
@@ -159,7 +159,7 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalMessage">
         <h2 class="modal-title" id="modalTitle"></h2>
         <p class="modal-message" id="modalMessage" hidden></p>
-        <div class="modal-choices" id="modalChoices" role="radiogroup" aria-label="导入方式" hidden></div>
+        <div class="modal-choices" id="modalChoices" role="radiogroup" aria-label="选项" hidden></div>
         <input id="modalInput" class="modal-input" type="text" aria-labelledby="modalTitle" hidden>
         <div class="modal-settings" id="modalSettings" hidden>
             <label class="setting-row" for="settingDark">

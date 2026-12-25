@@ -57,6 +57,7 @@ const suites = [
     "data-model.js",
     "storage-migration.js",
     "timeline.js",
+    "polish.js",
 ];
 
 if (require.main === module) {
