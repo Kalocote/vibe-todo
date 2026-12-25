@@ -27,11 +27,11 @@ npm install
 npm test
 ```
 
-它会依次跑 55 个套件，按用途分组：
+它会依次跑 56 个套件，按用途分组：
 
 - 目录与 CI：`isolation.js`、`ci-config.js`、`ci.js`、`pwa.js`（含离线缓存与 manifest 验证）
 - 布局与视觉：`layout.js`、`mobile.js`、`narrow-layout.js`、`design-details.js`、`viewport-contrast.js`、`due-labels.js`、`contrast-colors.js`、`undo-colors.js`、`site-pages.js`
-- 交互与编辑：`features.js`、`improvements.js`、`edit-and-cancel.js`、`auto-generated-move.js`、`drag.js`、`drag-invalid.js`、`drag-unclassified.js`、`drag-order.js`、`order.js`、`order-sync.js`、`keyed-render.js`、`render-focus.js`、`accessibility.js`、`modal-a11y.js`、`profile-modal.js`、`script-order.js`
+- 交互与编辑：`features.js`、`improvements.js`、`edit-and-cancel.js`、`auto-generated-move.js`、`repeat-edges.js`、`drag.js`、`drag-invalid.js`、`drag-unclassified.js`、`drag-order.js`、`order.js`、`order-sync.js`、`keyed-render.js`、`render-focus.js`、`accessibility.js`、`modal-a11y.js`、`profile-modal.js`、`script-order.js`
 - 搜索与视图：`search-debounce.js`、`search-shortcut.js`、`smart-view.js`、`filter-results.js`、`reset-filters.js`、`filter-combo.js`、`counts-undo.js`、`toast-timers.js`
 - 数据与导入导出：`storage-unavailable.js`、`import-export.js`、`import-limits.js`、`import-failures.js`、`import-default.js`、`import-undo.js`、`import-series-id.js`、`replace-folders.js`、`atomic-state.js`、`logic-and-css.js`、`corrupt-sync.js`、`duplicate-ids.js`、`theme-sync.js`、`data-model.js`、`storage-migration.js`、`timeline.js`、`polish.js`
 

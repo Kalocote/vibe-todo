@@ -59,6 +59,7 @@ const suites = [
     "timeline.js",
     "polish.js",
     "filter-combo.js",
+    "repeat-edges.js",
 ];
 
 if (require.main === module) {
