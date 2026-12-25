@@ -57,6 +57,31 @@
         return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
     }
 
+    // ISO UTC 时间换算成本地日历日，用于按自然周统计完成时间
+    function localDateOfTimestamp(value) {
+        const iso = normalizeTimestamp(value);
+        return iso === null ? null : formatDate(new Date(Date.parse(iso)));
+    }
+
+    // 自然周：周一到周日（含今天），与「本周」智能视图同一口径
+    function weekBounds(today) {
+        const base = isValidDateString(today) ? parseDateString(today) : parseDateString(todayString());
+        const daysFromMonday = (base.getDay() + 6) % 7;
+        const monday = new Date(base.getFullYear(), base.getMonth(), base.getDate() - daysFromMonday);
+        const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+        return { monday: formatDate(monday), sunday: formatDate(sunday) };
+    }
+
+    // 有完成时间且落在本自然周的已完成任务数；老数据 completedAt 为 null，不计入也不伪造历史
+    function completedInWeek(items, today) {
+        const bounds = weekBounds(today);
+        return (items || []).filter(item => {
+            if (!item || item.done !== true) return false;
+            const day = localDateOfTimestamp(item.completedAt);
+            return day !== null && day >= bounds.monday && day <= bounds.sunday;
+        }).length;
+    }
+
     function normalizeTask(raw, options) {
         if (!raw || typeof raw !== "object") return null;
 
@@ -162,13 +187,8 @@
         if (view === "overdue") return due < base;
         if (view === "today") return due === base;
         if (view === "week") {
-            const monday = parseDateString(base);
-            // 周日 getDay() 为 0，换算成"距离周一的天数"时按 7 处理
-            const daysFromMonday = (monday.getDay() + 6) % 7;
-            monday.setDate(monday.getDate() - daysFromMonday);
-            const sunday = new Date(monday);
-            sunday.setDate(monday.getDate() + 6);
-            return due >= formatDate(monday) && due <= formatDate(sunday);
+            const bounds = weekBounds(base);
+            return due >= bounds.monday && due <= bounds.sunday;
         }
         return false;
     }
@@ -182,6 +202,9 @@
         formatDate: formatDate,
         todayString: todayString,
         normalizeTimestamp: normalizeTimestamp,
+        localDateOfTimestamp: localDateOfTimestamp,
+        weekBounds: weekBounds,
+        completedInWeek: completedInWeek,
         normalizeTask: normalizeTask,
         nextDueInfo: nextDueInfo,
         sortTasks: sortTasks,

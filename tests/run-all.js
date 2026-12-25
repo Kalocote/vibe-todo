@@ -56,6 +56,7 @@ const suites = [
     "pwa.js",
     "data-model.js",
     "storage-migration.js",
+    "timeline.js",
 ];
 
 if (require.main === module) {

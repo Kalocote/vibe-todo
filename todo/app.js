@@ -1312,6 +1312,9 @@ function render() {
     let text = tasks.length === 0
         ? "支持截止日期、重复、任务列表和搜索"
         : `未完成 ${remaining} · 已完成 ${done}`;
+    if (tasks.length > 0) {
+        text += ` · 本周完成 ${window.TodoLogic.completedInWeek(tasks, todayString())}`;
+    }
     if (overdue > 0) text += ` · 逾期 ${overdue}`;
     if (!window.VibeStore.available) {
         text += " · 浏览器存储不可用，改动不会保存";
@@ -1530,15 +1533,49 @@ document.addEventListener("keydown", function (event) {
 
 priorityFilter.addEventListener("change", render);
 
-clearBtn.addEventListener("click", function () {
-    const doneCount = tasks.filter(t => t.done).length;
-    if (doneCount === 0) return;
+clearBtn.addEventListener("click", async function () {
+    const doneTasks = tasks.filter(t => t.done);
+    if (doneTasks.length === 0) return;
 
+    // 用完成时间分出「本周完成」与「更早完成」；无完成时间的老任务归入更早
+    const bounds = window.TodoLogic.weekBounds(todayString());
+    const isThisWeek = task => {
+        const day = window.TodoLogic.localDateOfTimestamp(task.completedAt);
+        return day !== null && day >= bounds.monday && day <= bounds.sunday;
+    };
+    const thisWeek = doneTasks.filter(isThisWeek);
+    const older = doneTasks.filter(task => !isThisWeek(task));
+
+    let removal = doneTasks;
+    if (older.length > 0 && thisWeek.length > 0) {
+        const choice = await askChoice(
+            "清除已完成",
+            `本周完成 ${thisWeek.length} 项，更早完成 ${older.length} 项（含无完成时间的老任务）。要清除哪些？`,
+            [
+                {
+                    name: "仅清除更早完成的",
+                    desc: `清除 ${older.length} 项，保留本周完成的 ${thisWeek.length} 项`,
+                    value: "old",
+                },
+                {
+                    name: "清除全部已完成",
+                    desc: `共 ${doneTasks.length} 项，包含本周完成的 ${thisWeek.length} 项`,
+                    value: "all",
+                },
+            ],
+            "清除",
+            "old",
+        );
+        if (!choice) return;
+        removal = choice === "all" ? doneTasks : older;
+    }
+
+    const removeIds = new Set(removal.map(task => task.id));
     const snapshot = snapshotState();
-    tasks = tasks.filter(t => !t.done);
+    tasks = tasks.filter(task => !removeIds.has(task.id));
     saveTasks();
     render();
-    offerUndo(snapshot, `已清除 ${doneCount} 项已完成任务`);
+    offerUndo(snapshot, `已清除 ${removal.length} 项已完成任务`);
 });
 
 async function exportTasks() {
