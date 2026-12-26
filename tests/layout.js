@@ -124,7 +124,9 @@ function check(name, ok, extra) {
       fontWeight: chip ? getComputedStyle(chip).fontWeight : "",
     };
   });
-  check("逾期日期显示为红色", colors.hasOverdue && colors.color === "rgb(255, 59, 48)", colors.color);
+  // 用 --red-text（6.54:1）而不是亮红（3.55:1），满足浅色背景的正文对比度
+  check("逾期日期显示为红色且满足对比度",
+    colors.hasOverdue && colors.color === "rgb(179, 38, 30)", colors.color);
   check("逾期日期加粗", colors.fontWeight === "600" || colors.fontWeight === "bold", colors.fontWeight);
 
   // 撤销提示条不超出屏幕

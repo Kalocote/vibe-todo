@@ -148,9 +148,21 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     });
     await page.keyboard.type("补充");
 
-    // 模拟别的标签页同步：会触发 render()，但不该把焦点抢走
+    // 模拟别的标签页真的改了数据：会触发 render()，但不该把焦点抢走
     await page.evaluate(() => {
-      window.dispatchEvent(new StorageEvent("storage", { key: "vibe-todo-state" }));
+      const snap = JSON.parse(localStorage.getItem("vibe-todo-state"));
+      const list = JSON.parse(snap.tasks);
+      list.push({
+        id: "other-tab-1", text: "别的标签页的任务", done: false, priority: "medium",
+        due: "", repeat: "none", seriesId: "other-tab-1", folderId: "", order: 1,
+        createdAt: null, completedAt: null,
+      });
+      snap.tasks = JSON.stringify(list);
+      const next = JSON.stringify(snap);
+      localStorage.setItem("vibe-todo-state", next);
+      window.dispatchEvent(new StorageEvent("storage", {
+        key: "vibe-todo-state", newValue: next, storageArea: localStorage,
+      }));
     });
     await new Promise(r => setTimeout(r, 200));
 
@@ -175,11 +187,25 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
       due: "", repeat: "none", seriesId: "t1", folderId: "", order: 0,
     }], []);
 
-    // 用“其他标签页同步”触发普通提示（不依赖内部函数名）
+    // 用“其他标签页真的改了数据”触发普通提示（不依赖内部函数名）
+    let syncCount = 0;
     async function triggerToast() {
-      await page.evaluate(() => {
-        window.dispatchEvent(new StorageEvent("storage", { key: "vibe-todo-state" }));
-      });
+      await page.evaluate(n => {
+        const snap = JSON.parse(localStorage.getItem("vibe-todo-state"));
+        const list = JSON.parse(snap.tasks);
+        const id = "other-tab-" + n;
+        list.push({
+          id, text: "别的标签页的任务", done: false, priority: "medium",
+          due: "", repeat: "none", seriesId: id, folderId: "", order: list.length,
+          createdAt: null, completedAt: null,
+        });
+        snap.tasks = JSON.stringify(list);
+        const next = JSON.stringify(snap);
+        localStorage.setItem("vibe-todo-state", next);
+        window.dispatchEvent(new StorageEvent("storage", {
+          key: "vibe-todo-state", newValue: next, storageArea: localStorage,
+        }));
+      }, ++syncCount);
       await page.waitForFunction(() => !document.querySelector("#toast").hidden, { timeout: 3000 });
     }
 

@@ -557,7 +557,7 @@ html.dark .task-list li.empty:hover { background: none; }
 .task-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 .due-chip { font-size: 12px; color: var(--text-3); white-space: nowrap; }
-.due-chip.overdue { color: var(--red); font-weight: 600; }
+.due-chip.overdue { color: var(--red-text); font-weight: 600; }
 .due-chip.today { color: #a35f00; font-weight: 600; }
 html.dark .due-chip.today { color: #ffb340; }
 
@@ -615,7 +615,7 @@ html.dark .task-menu-item:hover { background: rgba(255, 255, 255, 0.1); }
 .edit-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .edit-error {
     flex: 1 0 100%;
-    color: var(--red);
+    color: var(--red-text);
     font-size: 12px;
     line-height: 1.4;
 }

@@ -6,7 +6,7 @@ const browserGlobals = [
     "getComputedStyle", "alert", "URL", "File", "Blob", "crypto",
     "StorageEvent", "DragEvent", "KeyboardEvent", "MouseEvent", "DataTransfer", "Event", "Storage",
     "HTMLAnchorElement", "CSS", "ResizeObserver", "FileReader",
-    "HTMLElement", "Element", "Node", "fetch", "Response", "caches",
+    "HTMLElement", "Element", "Node", "fetch", "Response", "caches", "MutationObserver",
 ];
 
 const nodeGlobals = ["require", "module", "exports", "__dirname", "__filename", "process", "Buffer"];

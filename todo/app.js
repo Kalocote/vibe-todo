@@ -43,6 +43,7 @@ let sortMode = window.VibeStore.getState().sort === "manual" ? "manual" : "auto"
 let draggedTaskId = null;
 let editingId = null;
 let editDraft = null;
+let lastRenderedData = "";
 const startupIssues = {};
 let searchTimer = null;
 
@@ -138,8 +139,10 @@ function loadFolders(issues) {
     }
 }
 
-let folders = loadFolders(startupIssues);
-let tasks = loadTasks(startupIssues);
+// 快照来自更高版本时，旧页绝不把里面的数据当损坏来"修复"或覆写，只读提示即可
+const futureSchema = window.VibeStore.getState().futureSchema === true;
+let folders = futureSchema ? [] : loadFolders(startupIssues);
+let tasks = futureSchema ? [] : loadTasks(startupIssues);
 
 // 存储可能被手工改成重复 id：读档就去重并落盘，避免 render 复用同一行产生幽灵任务
 function dedupeLoadedTasks() {
@@ -147,7 +150,7 @@ function dedupeLoadedTasks() {
     ensureUniqueIds(tasks);
     if (tasks.some((task, index) => task.id !== before[index])) saveTasks();
 }
-dedupeLoadedTasks();
+if (!futureSchema) dedupeLoadedTasks();
 
 // 文件夹被删掉后，残留的归属统一回到"未分类"
 for (const task of tasks) {
@@ -174,11 +177,25 @@ migrateTaskOrder(tasks);
 if (legacyTaskShape) saveTasks();
 
 // 任务、文件夹、排序写进同一份快照，避免只写了一半就出异常
+// 未来版本快照只读：任何写入尝试都撤回界面上的临时改动并提示，绝不覆写快照
+function readOnlyBlocked() {
+    if (!futureSchema) return false;
+    tasks = [];
+    folders = [];
+    clearUndoState();
+    renderFolders();
+    render();
+    showToast("本地数据来自更新版本，当前只读，请升级后再编辑");
+    return true;
+}
+
 function saveTasks() {
+    if (readOnlyBlocked()) return;
     window.VibeStore.setState({ tasks: JSON.stringify(tasks) });
 }
 
 function saveFolders() {
+    if (readOnlyBlocked()) return;
     window.VibeStore.setState({ folders: JSON.stringify(folders) });
 }
 
@@ -1274,6 +1291,7 @@ function resetFilters() {
 
 // 提示区文案集中生成：渲染与网络状态变化共用，保证统计与离线提示同步
 function hintText() {
+    if (futureSchema) return "本地数据来自更新版本，当前只读，不会覆写它；请升级后再编辑。";
     const remaining = tasks.filter(t => !t.done).length;
     const done = tasks.length - remaining;
     const overdue = tasks.filter(
@@ -1297,6 +1315,8 @@ function hintText() {
 }
 
 function render() {
+    // 记录本页实际呈现的数据指纹，跨标签页同步时用来分辨「只换了主题」还是「数据真变了」
+    lastRenderedData = JSON.stringify([tasks, folders, sortMode]);
     const active = document.activeElement;
     const activeInList = active && list.contains(active);
     const wasEditing = editingId !== null && activeInList && Boolean(active.closest("li.editing"));
@@ -1866,6 +1886,15 @@ backToFolders.addEventListener("click", function () {
 // 其他标签页改动了数据时，同步到当前页面
 function syncFromStorage() {
     window.VibeStore.reloadState();
+    if (window.VibeStore.getState().futureSchema === true) {
+        tasks = [];
+        folders = [];
+        clearUndoState();
+        renderFolders();
+        render();
+        showToast("本地数据来自更新版本，当前只读，请升级后再编辑");
+        return;
+    }
     const issues = {};
     folders = loadFolders(issues);
     tasks = loadTasks(issues);
@@ -1883,6 +1912,15 @@ function syncFromStorage() {
         editingId = null;
         editDraft = null;
     }
+
+    // 数据没变（例如别的标签页只切了主题）：同步设置弹窗即可，
+    // 不弹「已同步」也不误清正在倒计时的撤销提示
+    const nextData = JSON.stringify([tasks, folders, sortMode]);
+    if (nextData === lastRenderedData) {
+        settingDark.checked = window.VibeStore.getState().theme === "dark";
+        return;
+    }
+    lastRenderedData = nextData;
 
     // 别的标签页已经改了数据，当前页面的撤销快照不再安全
     clearUndoState();
@@ -1910,6 +1948,17 @@ window.addEventListener("storage", function (event) {
     }
 });
 
+// 主题按钮的无障碍语义随深浅色同步（共享 theme.js 不改，跨标签页切换也覆盖）
+const themeBtn = document.querySelector("#themeBtn");
+function syncThemeButtonA11y() {
+    const dark = window.VibeTheme.isDark();
+    themeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
+    themeBtn.setAttribute("aria-label", dark ? "切换到浅色模式" : "切换到深色模式");
+}
+new MutationObserver(syncThemeButtonA11y)
+    .observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+syncThemeButtonA11y();
+
 // 断网/恢复联网只更新提示区，不重绘任务列表
 for (const eventName of ["online", "offline"]) {
     window.addEventListener(eventName, function () {
@@ -1923,7 +1972,9 @@ updateSortSelect();
 renderFolders();
 render();
 
-if (!window.VibeStore.available) {
+if (futureSchema) {
+    showToast("本地数据来自更新版本，当前只读，请升级后再编辑");
+} else if (!window.VibeStore.available) {
     showToast("浏览器存储不可用，改动只保留在当前页面");
 } else {
     const message = issueMessage(startupIssues, "");

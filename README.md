@@ -36,7 +36,7 @@ python3 -m http.server 8000
 ```bash
 cd tests
 npm ci
-npm test          # 59 个套件，全部使用假数据与临时目录
+npm test          # 62 个套件，全部使用假数据与临时目录
 npm run lint      # ESLint
 npm run shot      # 重新生成预览截图到「测试下载/待办预览/」
 ```
