@@ -493,6 +493,19 @@ html.dark .folder-new:hover { background: rgba(255, 255, 255, 0.08); }
 .folder-row.drop-target .folder-item:hover { background: var(--blue); color: #fff; }
 .folder-row.drop-target .folder-delete { color: #fff; }
 
+/* 仅读屏可见：键盘排序提示与新位置播报，不占视觉空间 */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
 /* 拖拽 */
 .drag-handle {
     flex: none;

@@ -73,6 +73,8 @@ const date = offset => {
     window.importTasks(new File([JSON.stringify(payload)], "example.json", { type: "application/json" }));
   });
   await page.waitForFunction(() => !document.querySelector("#modal").hidden);
+  // 等原生单选框完成首帧绘制，避免截图在渲染中途定格导致字节漂移
+  await new Promise(r => setTimeout(r, 200));
   await page.screenshot({ path: path.join(OUT, "todo-import-modal.png") });
 
   // 深色首屏：确认主题脚本提前后没有改变页面外观

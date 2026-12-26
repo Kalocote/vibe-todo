@@ -463,11 +463,20 @@ function moveTaskByKeyboard(taskId, direction) {
     if (targetIndex < 0 || targetIndex >= visible.length) return;
 
     const target = visible[targetIndex];
+    const task = byId(taskId);
     reorderTask(taskId, target.id, direction > 0);
 
     const row = [...list.querySelectorAll("li")].find(li => li.dataset.id === taskId);
     const handle = row ? row.querySelector(".drag-handle") : null;
     if (handle) handle.focus();
+    // 读屏播报移动后的新位置；先清空再填入，连续移动也能重新触发
+    const announce = document.querySelector("#sortAnnounce");
+    if (announce) {
+        announce.textContent = "";
+        requestAnimationFrame(() => {
+            announce.textContent = `已将「${task.text}」移到第 ${targetIndex + 1} 位（共 ${visible.length} 项）`;
+        });
+    }
 }
 
 function moveTaskToFolder(taskId, folderId) {
@@ -509,6 +518,16 @@ function offerUndo(snapshot, message, options) {
 
     showToast(message, actionLabel, function () {
         if (!undoState) return;
+        // 撤销期间若快照升到了更高版本：不能拿旧快照回写，先撤回界面并提示只读
+        if (futureSchema || window.VibeStore.getState().futureSchema === true) {
+            clearUndoState();
+            tasks = [];
+            folders = [];
+            renderFolders();
+            render();
+            showToast("本地数据来自更新版本，当前只读，请升级后再编辑");
+            return;
+        }
         const saved = undoState.snapshot;
         clearUndoState();
 
@@ -873,6 +892,8 @@ function renderTaskRow(task, existingLi) {
     handle.dataset.focus = "drag";
     handle.title = "按住拖动排序；键盘聚焦后用上下方向键移动";
     handle.setAttribute("aria-label", `调整「${task.text}」的顺序`);
+    handle.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown");
+    handle.setAttribute("aria-describedby", "dragKeyboardHint");
     handle.addEventListener("keydown", function (event) {
         if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
         event.preventDefault();
@@ -1752,6 +1773,10 @@ function ensureUniqueIds(items, occupiedIds) {
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 function importTasks(file) {
+    if (futureSchema || window.VibeStore.getState().futureSchema === true) {
+        showAlert("当前只读", "本地数据来自更新版本，请升级后再导入任务。");
+        return;
+    }
     if (file.size > MAX_IMPORT_BYTES) {
         showAlert("文件太大", "导入文件不能超过 5MB，请换一个小一点的 JSON 文件。");
         return;
@@ -1890,6 +1915,7 @@ function syncFromStorage() {
         tasks = [];
         folders = [];
         clearUndoState();
+        hideToast();
         renderFolders();
         render();
         showToast("本地数据来自更新版本，当前只读，请升级后再编辑");
@@ -1948,12 +1974,14 @@ window.addEventListener("storage", function (event) {
     }
 });
 
-// 主题按钮的无障碍语义随深浅色同步（共享 theme.js 不改，跨标签页切换也覆盖）
+// 主题按钮的无障碍语义与浏览器主题色随深浅色同步（共享 theme.js 不改，跨标签页切换也覆盖）
 const themeBtn = document.querySelector("#themeBtn");
+const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 function syncThemeButtonA11y() {
     const dark = window.VibeTheme.isDark();
     themeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
     themeBtn.setAttribute("aria-label", dark ? "切换到浅色模式" : "切换到深色模式");
+    if (themeColorMeta) themeColorMeta.setAttribute("content", dark ? "#000000" : "#f5f5f7");
 }
 new MutationObserver(syncThemeButtonA11y)
     .observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });

@@ -155,6 +155,9 @@
     <span id="toastText"></span>
     <button id="toastAction" type="button" hidden></button>
 </div>
+<!-- 仅读屏可见：键盘排序说明与移动后位置播报 -->
+<span class="sr-only" id="dragKeyboardHint">按上下方向键调整顺序</span>
+<p class="sr-only" id="sortAnnounce" role="status" aria-live="polite" aria-atomic="true"></p>
 
 <div class="modal" id="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalMessage">

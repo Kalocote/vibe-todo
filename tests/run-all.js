@@ -66,6 +66,9 @@ const suites = [
     "edit-row-polish.js",
     "import-errors.js",
     "menu-keyboard.js",
+    "import-undo-edges.js",
+    "keyboard-sort.js",
+    "pwa-offline-details.js",
 ];
 
 if (require.main === module) {
