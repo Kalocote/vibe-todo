@@ -60,6 +60,9 @@ const suites = [
     "polish.js",
     "filter-combo.js",
     "repeat-edges.js",
+    "edit-row-polish.js",
+    "import-errors.js",
+    "menu-keyboard.js",
 ];
 
 if (require.main === module) {

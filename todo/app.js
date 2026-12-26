@@ -349,13 +349,22 @@ function clearDropMarks() {
     }
 }
 
+// 区分键盘与鼠标：只有键盘打开菜单时才主动把焦点移进菜单，
+// 鼠标点击不出现蓝色焦点框，保持原有视觉不变
+let keyboardNav = false;
+document.addEventListener("keydown", function () { keyboardNav = true; });
+document.addEventListener("pointerdown", function () { keyboardNav = false; });
+
 // 手机上每行只留一个「⋯」；一次只开一个菜单
-function closeTaskMenus(except) {
+function closeTaskMenus(except, restoreFocus) {
     for (const row of list.querySelectorAll("li.menu-open")) {
         if (row === except) continue;
         row.classList.remove("menu-open");
         const btn = row.querySelector(".task-more");
-        if (btn) btn.setAttribute("aria-expanded", "false");
+        if (btn) {
+            btn.setAttribute("aria-expanded", "false");
+            if (restoreFocus) btn.focus();
+        }
     }
 }
 
@@ -363,7 +372,7 @@ document.addEventListener("click", function (event) {
     if (!event.target.closest("#taskList li.menu-open")) closeTaskMenus(null);
 });
 document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") closeTaskMenus(null);
+    if (event.key === "Escape") closeTaskMenus(null, true);
 });
 
 // 第一次拖动时，把"当前看到的顺序"固定成手动顺序，被过滤掉的排在后面
@@ -991,6 +1000,31 @@ function renderTaskRow(task, existingLi) {
         closeTaskMenus(li);
         li.classList.toggle("menu-open", willOpen);
         more.setAttribute("aria-expanded", String(willOpen));
+        if (keyboardNav) {
+            if (willOpen) {
+                const first = menu.querySelector(".task-menu-item");
+                if (first) first.focus();
+            } else {
+                more.focus();
+            }
+        }
+    });
+
+    menu.addEventListener("keydown", function (event) {
+        const items = [...menu.querySelectorAll(".task-menu-item")];
+        const index = items.indexOf(document.activeElement);
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            const delta = event.key === "ArrowDown" ? 1 : -1;
+            const next = items[(index + delta + items.length) % items.length];
+            if (next) next.focus();
+        } else if (event.key === "Home" || event.key === "End") {
+            event.preventDefault();
+            const target = event.key === "Home" ? items[0] : items[items.length - 1];
+            if (target) target.focus();
+        } else if (event.key === "Tab") {
+            closeTaskMenus(null);
+        }
     });
 
     li.append(handle, checkWrap, main, edit, del, more, menu);
@@ -1017,6 +1051,12 @@ function renderEditRow(task, existingLi) {
 
     const form = document.createElement("div");
     form.className = "edit-form";
+
+    const editError = document.createElement("div");
+    editError.className = "edit-error";
+    editError.id = "editError";
+    editError.setAttribute("role", "alert");
+    editError.hidden = true;
 
     const editText = document.createElement("input");
     editText.className = "edit-text";
@@ -1060,7 +1100,13 @@ function renderEditRow(task, existingLi) {
         editDraft.repeat = editRepeat.value;
         editDraft.folderId = editFolder.value;
     }
-    editText.addEventListener("input", syncDraft);
+    editText.addEventListener("input", function () {
+        syncDraft();
+        editError.hidden = true;
+        editError.textContent = "";
+        editText.setAttribute("aria-invalid", "false");
+        editText.removeAttribute("aria-describedby");
+    });
     editPriority.addEventListener("change", syncDraft);
     editDue.addEventListener("input", syncDraft);
     editDue.addEventListener("change", syncDraft);
@@ -1081,6 +1127,10 @@ function renderEditRow(task, existingLi) {
         if (saveChanges) {
             const text = editText.value.trim().slice(0, MAX_TEXT_LENGTH);
             if (text === "") {
+                editError.textContent = "任务内容不能为空";
+                editError.hidden = false;
+                editText.setAttribute("aria-invalid", "true");
+                editText.setAttribute("aria-describedby", "editError");
                 editText.focus();
                 return;
             }
@@ -1127,6 +1177,13 @@ function renderEditRow(task, existingLi) {
         editingId = null;
         editDraft = null;
         render();
+
+        // 保存/取消后把焦点还给这一行，键盘操作不会掉回页面开头
+        const row = [...list.querySelectorAll("li[data-id]")]
+            .find(li => li.dataset.id === task.id);
+        const target = row && (row.querySelector(".task-action") ||
+            row.querySelector(".check-wrap input"));
+        if (target && typeof target.focus === "function") target.focus();
     }
 
     save.addEventListener("click", function () {
@@ -1135,13 +1192,18 @@ function renderEditRow(task, existingLi) {
     cancel.addEventListener("click", function () {
         finish(false);
     });
-    editText.addEventListener("keydown", function (event) {
+    form.addEventListener("keydown", function (event) {
         if (isComposing(event)) return;
-        if (event.key === "Enter") finish(true);
-        if (event.key === "Escape") finish(false);
+        if (event.key === "Escape") {
+            event.preventDefault();
+            finish(false);
+        } else if (event.key === "Enter" && event.target === editText) {
+            event.preventDefault();
+            finish(true);
+        }
     });
 
-    form.append(editText, editPriority, editDue, editRepeat, editFolder, save, cancel);
+    form.append(editError, editText, editPriority, editDue, editRepeat, editFolder, save, cancel);
     li.appendChild(form);
     return li;
 }
@@ -1605,22 +1667,29 @@ async function exportTasks() {
 
     // 连同任务列表一起导出，换台电脑导入后归属不会丢
     const payload = { format: "vibe-todo", version: 2, folders: folders, tasks: tasks };
-    const json = JSON.stringify(payload, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
+    let url = null;
+    try {
+        const json = JSON.stringify(payload, null, 2);
+        const blob = new Blob([json], { type: "application/json" });
+        url = URL.createObjectURL(blob);
 
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `我的任务-${todayString()}.json`;
-    // Safari 需要链接在文档里才会触发下载
-    document.body.append(a);
-    a.click();
-    a.remove();
-
-    // 立刻回收会让部分浏览器来不及开始下载
-    setTimeout(function () {
-        URL.revokeObjectURL(url);
-    }, 1000);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `我的任务-${todayString()}.json`;
+        // Safari 需要链接在文档里才会触发下载
+        document.body.append(a);
+        a.click();
+        a.remove();
+    } catch (error) {
+        await showAlert("导出失败", "暂时无法生成备份文件，请稍后重试。");
+    } finally {
+        if (url) {
+            // 立刻回收会让部分浏览器来不及开始下载
+            setTimeout(function () {
+                URL.revokeObjectURL(url);
+            }, 1000);
+        }
+    }
 }
 
 exportBtn.addEventListener("click", exportTasks);
@@ -1672,7 +1741,12 @@ function importTasks(file) {
 
     reader.onload = async function () {
         try {
-            const data = JSON.parse(reader.result);
+            let data;
+            try {
+                data = JSON.parse(reader.result);
+            } catch (error) {
+                throw new Error("文件不是有效的 JSON 格式，请检查内容后重新选择。");
+            }
 
             let rawTasks;
             let rawFolders = [];
@@ -1759,9 +1833,11 @@ function importTasks(file) {
         }
     };
 
-    reader.onerror = async function () {
-        await showAlert("读取文件失败", "请确认选择的是有效的 JSON 文件。");
+    const reportReadError = async function () {
+        await showAlert("读取文件失败", "无法读取这个 JSON 文件，请确认文件有效后重新选择。");
     };
+    reader.onerror = reportReadError;
+    reader.onabort = reportReadError;
 
     reader.readAsText(file);
 }

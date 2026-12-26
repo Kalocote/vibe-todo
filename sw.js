@@ -1,7 +1,7 @@
 /* Service Worker：缓存静态页面骨架以支持离线打开；任务数据仍在同源 localStorage */
 const CACHE_PREFIX = "vibe-todo-";
 // 上线改了样式或脚本就把版本号 +1，activate 会自动清掉旧缓存
-const CACHE_NAME = "vibe-todo-v9";
+const CACHE_NAME = "vibe-todo-v10";
 const ASSETS = [
     "./",
     "./index.html",
