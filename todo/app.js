@@ -52,6 +52,8 @@ window.VibeStore.onProblem(function (info) {
     showToast(info.kind === "quota"
         ? "保存失败：浏览器存储空间已满，本次改动只保留在当前页面"
         : "保存失败：浏览器存储不可用，本次改动只保留在当前页面");
+    hint.textContent = hintText();
+    if (window.TodoUI) window.TodoUI.refreshSettingsSummary();
 });
 
 function issueMessage(issues, prefix) {
@@ -826,11 +828,24 @@ function startEdit(task) {
     }
 }
 
+// 行的展示指纹：决定这一行是否需要重建子节点。
+// 大列表里切主题、筛选、搜索或改别的一项时，未变化的行直接复用，避免整表重排重绘。
+function rowSignature(task) {
+    const info = dueInfo(task);
+    return JSON.stringify([
+        task.text, task.done, task.priority, task.due, task.repeat,
+        task.folderId, currentFolder, folderName(task.folderId),
+        info ? info.text : "", info ? info.cls : "",
+    ]);
+}
+
 function renderTaskRow(task, existingLi) {
     const li = existingLi || document.createElement("li");
     li.className = task.done ? "done" : "";
     li.draggable = true;
     li.dataset.id = task.id;
+    // 事件监听绑定一次，但始终通过 li._task 读当前任务对象，避免复用行时抓到旧对象
+    li._task = task;
     li.replaceChildren();
 
     // 行节点按 id 复用，拖拽监听只在首次创建时绑定，避免重复叠加
@@ -838,12 +853,12 @@ function renderTaskRow(task, existingLi) {
     li.dataset.bound = "1";
 
     li.addEventListener("dragstart", function (event) {
-        draggedTaskId = task.id;
+        draggedTaskId = li._task.id;
         li.classList.add("dragging");
         if (event.dataTransfer) {
             event.dataTransfer.effectAllowed = "move";
             // Firefox 需要设置数据才会触发拖动
-            event.dataTransfer.setData("text/plain", task.id);
+            event.dataTransfer.setData("text/plain", li._task.id);
         }
     });
 
@@ -854,7 +869,7 @@ function renderTaskRow(task, existingLi) {
     });
 
     li.addEventListener("dragover", function (event) {
-        if (!draggedTaskId || draggedTaskId === task.id) return;
+        if (!draggedTaskId || draggedTaskId === li._task.id) return;
         event.preventDefault();
         if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
 
@@ -872,7 +887,7 @@ function renderTaskRow(task, existingLi) {
     });
 
     li.addEventListener("drop", function (event) {
-        if (!draggedTaskId || draggedTaskId === task.id) return;
+        if (!draggedTaskId || draggedTaskId === li._task.id) return;
         event.preventDefault();
 
         const rect = li.getBoundingClientRect();
@@ -881,7 +896,7 @@ function renderTaskRow(task, existingLi) {
         draggedTaskId = null;
         clearDropMarks();
 
-        reorderTask(id, task.id, after);
+        reorderTask(id, li._task.id, after);
     });
     }
 
@@ -897,7 +912,7 @@ function renderTaskRow(task, existingLi) {
     handle.addEventListener("keydown", function (event) {
         if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
         event.preventDefault();
-        moveTaskByKeyboard(task.id, event.key === "ArrowUp" ? -1 : 1);
+        moveTaskByKeyboard(li._task.id, event.key === "ArrowUp" ? -1 : 1);
     });
 
     const checkbox = document.createElement("input");
@@ -906,7 +921,7 @@ function renderTaskRow(task, existingLi) {
     checkbox.dataset.focus = "check";
     checkbox.setAttribute("aria-label", `完成：${task.text}`);
     checkbox.addEventListener("change", function () {
-        setDone(task, checkbox.checked);
+        setDone(li._task, checkbox.checked);
     });
 
     // label 扩大可点击范围，但不改变复选框的视觉大小
@@ -922,7 +937,7 @@ function renderTaskRow(task, existingLi) {
     text.textContent = task.text;
     text.title = "双击编辑";
     text.addEventListener("dblclick", function () {
-        startEdit(task);
+        startEdit(li._task);
     });
 
     const meta = document.createElement("div");
@@ -969,7 +984,7 @@ function renderTaskRow(task, existingLi) {
     edit.className = "task-action";
     edit.textContent = "编辑";
     edit.addEventListener("click", function () {
-        startEdit(task);
+        startEdit(li._task);
     });
 
     const del = document.createElement("button");
@@ -977,7 +992,7 @@ function renderTaskRow(task, existingLi) {
     del.className = "task-action delete";
     del.textContent = "删除";
     del.addEventListener("click", function () {
-        deleteTask(task);
+        deleteTask(li._task);
     });
 
     // 手机端收进「⋯」：排序、编辑、删除都在这里
@@ -1000,7 +1015,7 @@ function renderTaskRow(task, existingLi) {
     menuUp.setAttribute("role", "menuitem");
     menuUp.textContent = "上移";
     menuUp.addEventListener("click", function () {
-        moveTaskByKeyboard(task.id, -1);
+        moveTaskByKeyboard(li._task.id, -1);
     });
 
     const menuDown = document.createElement("button");
@@ -1009,7 +1024,7 @@ function renderTaskRow(task, existingLi) {
     menuDown.setAttribute("role", "menuitem");
     menuDown.textContent = "下移";
     menuDown.addEventListener("click", function () {
-        moveTaskByKeyboard(task.id, 1);
+        moveTaskByKeyboard(li._task.id, 1);
     });
 
     const menuEdit = document.createElement("button");
@@ -1018,7 +1033,7 @@ function renderTaskRow(task, existingLi) {
     menuEdit.setAttribute("role", "menuitem");
     menuEdit.textContent = "编辑";
     menuEdit.addEventListener("click", function () {
-        startEdit(task);
+        startEdit(li._task);
     });
 
     const menuDelete = document.createElement("button");
@@ -1027,7 +1042,7 @@ function renderTaskRow(task, existingLi) {
     menuDelete.setAttribute("role", "menuitem");
     menuDelete.textContent = "删除";
     menuDelete.addEventListener("click", function () {
-        deleteTask(task);
+        deleteTask(li._task);
     });
 
     menu.append(menuUp, menuDown, menuEdit, menuDelete);
@@ -1066,6 +1081,7 @@ function renderTaskRow(task, existingLi) {
     });
 
     li.append(handle, checkWrap, main, edit, del, more, menu);
+    li.dataset.sig = rowSignature(task);
     return li;
 }
 
@@ -1073,6 +1089,7 @@ function renderEditRow(task, existingLi) {
     const li = existingLi || document.createElement("li");
     li.className = "editing";
     li.dataset.id = task.id;
+    li.dataset.sig = "";
     li.replaceChildren();
 
     // 重绘时优先用草稿，避免切换筛选/搜索把用户正在输入的内容清掉
@@ -1335,6 +1352,20 @@ function hintText() {
     return text;
 }
 
+// 设置弹窗的数据说明：始终反映当前任务与列表数量，并明确本地存储边界
+window.TodoDataSummary = function () {
+    let text = `共 ${tasks.length} 项任务 · ${folders.length} 个任务列表 · 仅保存在此浏览器，导出 JSON 可备份`;
+    let warning = false;
+    if (futureSchema) {
+        text = `共 ${tasks.length} 项任务（来自更新版本，当前只读，请升级后再编辑）`;
+        warning = true;
+    } else if (!window.VibeStore.available) {
+        text += " · 浏览器存储不可用，改动不会保存";
+        warning = true;
+    }
+    return { text: text, warning: warning };
+};
+
 function render() {
     // 记录本页实际呈现的数据指纹，跨标签页同步时用来分辨「只换了主题」还是「数据真变了」
     lastRenderedData = JSON.stringify([tasks, folders, sortMode]);
@@ -1382,9 +1413,18 @@ function render() {
     let nextIndex = 0;
     for (const task of shown) {
         const existing = rowById.get(task.id);
-        const row = task.id === editingId
-            ? renderEditRow(task, existing)
-            : renderTaskRow(task, existing);
+        const sig = rowSignature(task);
+        let row;
+        if (task.id === editingId) {
+            row = renderEditRow(task, existing);
+        } else if (existing && existing.dataset.sig === sig) {
+            // 内容没变：只同步当前任务对象、done 与瞬时样式，保留行内 DOM 与事件监听
+            existing._task = task;
+            existing.className = task.done ? "done" : "";
+            row = existing;
+        } else {
+            row = renderTaskRow(task, existing);
+        }
         if (list.children[nextIndex] !== row) {
             list.insertBefore(row, list.children[nextIndex] || null);
         }
@@ -1436,6 +1476,7 @@ function render() {
     listCount.textContent = `共 ${shown.length} 项`;
 
     hint.textContent = hintText();
+    if (window.TodoUI) window.TodoUI.refreshSettingsSummary();
 
     if (wasEditing) {
         const edit = list.querySelector(".edit-text");
@@ -1621,12 +1662,21 @@ searchToggle.addEventListener("click", function () {
 });
 
 searchInput.addEventListener("input", function () {
-    searchClear.hidden = searchInput.value === "";
+    // 纯空格不算有效关键词，清空按钮和「清除筛选」保持一致
+    searchClear.hidden = searchInput.value.trim() === "";
     scheduleSearchRender();
 });
 
 searchInput.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") setSearchOpen(false);
+    if (event.key === "Escape") {
+        setSearchOpen(false);
+        return;
+    }
+    // 手机搜索键 / 桌面回车立即应用，不必再等 250ms 防抖
+    if (event.key === "Enter" && !isComposing(event)) {
+        cancelSearchRender();
+        render();
+    }
 });
 
 searchClear.addEventListener("click", function () {

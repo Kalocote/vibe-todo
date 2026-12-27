@@ -97,7 +97,7 @@
 
             <div class="list-head">
                 <h2 id="listTitle">全部任务</h2>
-                <span class="list-count" id="listCount">0 项</span>
+                <span class="list-count" id="listCount" role="status" aria-live="polite" aria-atomic="true">0 项</span>
             </div>
 
             <div class="toolbar">
@@ -110,7 +110,8 @@
                         </svg>
                     </button>
                     <input id="searchInput" class="search-field" type="text"
-                           placeholder="搜索任务…" aria-label="搜索任务" tabindex="-1">
+                           placeholder="搜索任务…" aria-label="搜索任务" tabindex="-1"
+                           enterkeyhint="search">
                     <button id="searchClear" class="search-clear" type="button"
                             aria-label="清空搜索" title="清空" hidden>×</button>
                 </div>
@@ -177,7 +178,7 @@
             <div class="setting-row setting-row-data">
                 <span class="setting-copy">
                     <span class="setting-name">数据</span>
-                    <span class="setting-desc">导入可合并或替换当前任务</span>
+                    <span class="setting-desc" id="settingDataDesc">导入可合并或替换当前任务</span>
                 </span>
                 <div class="setting-actions">
                     <button id="importBtn" type="button" class="btn-secondary btn-small">导入</button>

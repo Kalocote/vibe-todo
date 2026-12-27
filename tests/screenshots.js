@@ -48,7 +48,8 @@ const date = offset => {
   await page.evaluate(() => {
     document.querySelector('#taskList li[data-id="3"] .task-more').click();
   });
-  await new Promise(r => setTimeout(r, 100));
+  // 等「⋯」菜单完成首帧绘制，避免连续截图字节漂移
+  await new Promise(r => setTimeout(r, 200));
   await page.screenshot({ path: path.join(OUT, "todo-mobile-menu.png") });
 
   // 320：窄屏正文

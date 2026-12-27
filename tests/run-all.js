@@ -69,6 +69,9 @@ const suites = [
     "import-undo-edges.js",
     "keyboard-sort.js",
     "pwa-offline-details.js",
+    "search-smart-polish.js",
+    "settings-data-summary.js",
+    "large-list-perf.js",
 ];
 
 if (require.main === module) {

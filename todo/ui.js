@@ -12,6 +12,7 @@ const modalChoices = document.querySelector("#modalChoices");
 const modalInput = document.querySelector("#modalInput");
 const modalSettings = document.querySelector("#modalSettings");
 const settingDark = document.querySelector("#settingDark");
+const settingDataDesc = document.querySelector("#settingDataDesc");
 const modalError = document.querySelector("#modalError");
 const modalCancel = document.querySelector("#modalCancel");
 const modalOk = document.querySelector("#modalOk");
@@ -282,6 +283,7 @@ function openModal(options) {
         modalOk.textContent = options.okText || "确定";
 
         modal.hidden = false;
+        refreshSettingsSummary();
         syncModalDescribedBy();
         syncModalInputAria();
         if (hasInput) {
@@ -397,6 +399,14 @@ function showAlert(title, message) {
     });
 }
 
+// 设置弹窗的数据说明由 app.js 提供实时摘要；同步或存储异常时也能就地刷新
+function refreshSettingsSummary() {
+    if (modal.hidden || modalSettings.hidden || typeof window.TodoDataSummary !== "function") return;
+    const info = window.TodoDataSummary();
+    settingDataDesc.textContent = info.text;
+    settingDataDesc.classList.toggle("setting-desc-warning", Boolean(info.warning));
+}
+
 // 左栏底部：用户信息与设置入口
 const profileBtn = document.querySelector("#profileBtn");
 const settingsBtn = document.querySelector("#settingsBtn");
@@ -433,5 +443,6 @@ window.TodoUI = {
     askConfirm: askConfirm,
     askChoice: askChoice,
     showAlert: showAlert,
+    refreshSettingsSummary: refreshSettingsSummary,
 };
 
