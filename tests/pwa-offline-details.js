@@ -72,12 +72,78 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     JSON.stringify(probe));
 
   // 断网后导航到根路径与 index.html：SW 回退到缓存的待办页面
-  await page.evaluate(() => localStorage.setItem("vibe-todo-tasks", JSON.stringify([
-    { id: "off1", text: "离线根路径可见", done: false, priority: "medium", due: "",
+  await page.evaluate(() => {
+    const seeded = [{ id: "off1", text: "离线根路径可见", done: false, priority: "medium", due: "",
       repeat: "none", seriesId: "off1", folderId: "", order: 0,
-      createdAt: null, completedAt: null },
-  ])));
-  await page.setOfflineMode(true);
+      createdAt: null, completedAt: null }];
+    localStorage.setItem("vibe-todo-tasks", JSON.stringify(seeded));
+    const snap = JSON.parse(localStorage.getItem("vibe-todo-state") || "{}");
+    snap.tasks = JSON.stringify(seeded);
+    localStorage.setItem("vibe-todo-state", JSON.stringify(snap));
+  });
+  // page.setOfflineMode(true) 在 Puppeteer 26 里拆成 overrideNetworkState + 按规则模拟，
+  // 跳转与 meta refresh 后的新文档、以及 Service Worker 内 fetch(request) 的会话不会稳定继承，
+  // 会出现「页面看似离线、SW 仍联网拉服务器文件」的假离线（全量连跑时 navigator.onLine 也会飘回 true）。
+  // 这里按当前 BrowserContext 的 browserContextId 精确过滤所有 page / service_worker 会话，
+  // 下发经典 Network.emulateNetworkConditions，确保页面状态与 SW 网络请求同时真正断网。
+  let offlineBs = null;
+  const offlineSessions = new Set();
+  async function setContextOffline(offline) {
+    if (!offline) {
+      if (offlineBs) {
+        const bs = offlineBs;
+        offlineBs = null;
+        await Promise.all(Array.from(offlineSessions).map(s =>
+          s.send("Network.emulateNetworkConditions", {
+            offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+          }).catch(() => {})));
+        offlineSessions.clear();
+        await bs.send("Target.setAutoAttach", {
+          autoAttach: false, waitForDebuggerOnStart: false, flatten: true,
+        }).catch(() => {});
+        bs.removeAllListeners();
+        await bs.detach().catch(() => {});
+      }
+      await page.setOfflineMode(false).catch(() => {});
+      return;
+    }
+    const bs = await page.browser().target().createCDPSession();
+    offlineBs = bs;
+    const { targetInfos } = await bs.send("Target.getTargets");
+    const me = targetInfos.find(t => t.type === "page" && t.url.startsWith(origin));
+    const ctxId = me && me.browserContextId;
+    const types = ["page", "service_worker", "worker", "iframe"];
+    const apply = async s => {
+      if (!s || s.detached) return;
+      offlineSessions.add(s);
+      try {
+        await s.send("Network.enable");
+        await s.send("Network.emulateNetworkConditions", {
+          offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+        });
+      } catch (e) { /* 目标已关闭 */ }
+    };
+    bs.on("Target.attachedToTarget", ev => {
+      if (!ctxId || ev.targetInfo.browserContextId !== ctxId) return;
+      if (!types.includes(ev.targetInfo.type)) return;
+      apply(bs.connection().session(ev.sessionId));
+    });
+    await bs.send("Target.setAutoAttach", {
+      autoAttach: true, waitForDebuggerOnStart: false, flatten: true,
+      filter: [{ type: "page" }, { type: "service_worker" }, { type: "worker" }, { type: "iframe" }],
+    });
+    for (const t of targetInfos) {
+      if (!ctxId || t.browserContextId !== ctxId || !types.includes(t.type)) continue;
+      const attached = await bs.send("Target.attachToTarget", {
+        targetId: t.targetId, flatten: true,
+      }).catch(() => null);
+      if (attached && attached.sessionId) {
+        await apply(bs.connection().session(attached.sessionId));
+      }
+    }
+  }
+
+  await setContextOffline(true);
   const failedRequests = [];
   page.on("requestfailed", req => failedRequests.push(req.url()));
   // 根路径的 index.html 会立刻 meta refresh 到 todo.html
@@ -95,8 +161,18 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     rootOffline.title === "待办清单" && rootOffline.hasInput &&
     rootOffline.rows.join(",") === "离线根路径可见",
     JSON.stringify(rootOffline));
-  check("断网根路径提示仍可编辑",
-    rootOffline.hint.includes("离线中"), rootOffline.hint);
+  await page.type("#taskInput", "断网根路径新增任务");
+  await page.keyboard.press("Enter");
+  await page.evaluate(() => new Promise(r => setTimeout(r, 80)));
+  const offlineAdded = await page.evaluate(() => ({
+    rows: [...document.querySelectorAll("#taskList li[data-id] .text")].map(el => el.textContent),
+    stored: JSON.parse(window.VibeStore.getState().tasks || "[]")
+      .some(t => t.text === "断网根路径新增任务"),
+  }));
+  check("断网根路径提示离线且仍可新增并保存任务",
+    rootOffline.hint.includes("离线中") &&
+    offlineAdded.rows.includes("断网根路径新增任务") && offlineAdded.stored,
+    JSON.stringify({ hint: rootOffline.hint, offlineAdded }));
 
   await page.goto(`${origin}/index.html`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() =>
@@ -111,7 +187,19 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     JSON.stringify(indexOffline));
   check("断网导航没有静态资源请求失败", failedRequests.length === 0, failedRequests.join(", "));
 
-  await page.setOfflineMode(false);
+  // 真断网交叉验证：未进缓存的地址在 SW 网络优先回退后必须彻底失败（若假离线会拿到服务器 404）
+  const uncachedFetch = await page.evaluate(async () => {
+    try {
+      await fetch("/uncached-offline-probe-" + Date.now(), { cache: "no-store" });
+      return "resolved";
+    } catch (e) {
+      return "rejected";
+    }
+  });
+  check("离线时未缓存请求确实因断网失败（非假离线）",
+    uncachedFetch === "rejected", uncachedFetch);
+
+  await setContextOffline(false);
   check("pwa-offline-details：没有未捕获 JS 错误", pageErrors.length === 0, pageErrors.join(" | "));
 
   await helpers.closeBrowser(browser);

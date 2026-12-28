@@ -43,22 +43,21 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     // 造本地 ISO：本周两件、上周一件、无完成时间的老已完成任务一件、未完成一件
     const seed = await page.evaluate(() => {
         localStorage.clear();
-        const iso = (dayOffset, hour) => {
-            const d = new Date();
-            d.setHours(12, 0, 0, 0);
-            d.setDate(d.getDate() + dayOffset);
-            d.setHours(hour, 0, 0, 0);
-            return d.toISOString();
-        };
+        // 相对本周一（而非「昨天/今天」偏移）构造，保证周一到周日任意一天运行都不跨自然周
+        const now = new Date();
+        const daysFromMonday = (now.getDay() + 6) % 7;
+        const iso = (offsetFromMonday, hour) => new Date(
+            now.getFullYear(), now.getMonth(), now.getDate() - daysFromMonday + offsetFromMonday, hour
+        ).toISOString();
         const make = (id, text, done, completedAt) => ({
             id, text, done, completedAt, createdAt: null,
             priority: "medium", due: "", repeat: "none",
             seriesId: id, folderId: "", order: 0,
         });
         const tasks = [
-            make("w1", "本周完成甲", true, iso(-1, 10)),
-            make("w2", "本周完成乙", true, iso(0, 10)),
-            make("old1", "上周完成", true, iso(-8, 10)),
+            make("w1", "本周完成甲", true, iso(0, 10)),
+            make("w2", "本周完成乙", true, iso(0, 12)),
+            make("old1", "上周完成", true, iso(-1, 10)),
             make("legacy", "老任务无完成时间", true, null),
             make("active", "未完成", false, null),
         ];

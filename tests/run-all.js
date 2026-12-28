@@ -72,6 +72,9 @@ const suites = [
     "search-smart-polish.js",
     "settings-data-summary.js",
     "large-list-perf.js",
+    "drag-category-boundaries.js",
+    "repeat-date-details.js",
+    "import-export-compat.js",
 ];
 
 if (require.main === module) {

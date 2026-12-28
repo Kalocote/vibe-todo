@@ -140,13 +140,17 @@
         } else if (task.repeat === "weekly") {
             base.setDate(base.getDate() + 7);
         } else if (task.repeat === "monthly") {
-            // 有锚点就始终按锚点走：2/28 完成时仍然回到 3/31
-            anchorDay = Number.isFinite(task.anchorDay) ? task.anchorDay : base.getDate();
+            // 有合法锚点就始终按锚点走：2/28 完成时仍然回到 3/31；
+            // 老数据无锚点或锚点非法（负数/0/小数/超界）时按基准日（今天或原到期日）的日号起算
+            const hasAnchor = Number.isInteger(task.anchorDay) && task.anchorDay >= 1 && task.anchorDay <= 31;
+            anchorDay = hasAnchor ? task.anchorDay : base.getDate();
             base.setDate(1);
             base.setMonth(base.getMonth() + 1);
-            // 1 月 31 日 + 1 个月没有 2 月 31 日，收拢到当月最后一天
-            const lastDay = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
-            base.setDate(Math.min(anchorDay, lastDay));
+            // 1 月 31 日 + 1 个月没有 2 月 31 日，收拢到当月最后一天；
+            // setFullYear 避免 0-99 年被 Date 构造器当成 1900-1999 年算闰年
+            const endOfMonth = new Date(0, base.getMonth() + 1, 0);
+            endOfMonth.setFullYear(base.getFullYear(), base.getMonth() + 1, 0);
+            base.setDate(Math.min(anchorDay, endOfMonth.getDate()));
         }
 
         return { due: formatDate(base), anchorDay: anchorDay };
@@ -202,6 +206,7 @@
         REPEAT_LABEL: REPEAT_LABEL,
         parseDateString: parseDateString,
         formatDate: formatDate,
+        isValidDateString: isValidDateString,
         todayString: todayString,
         normalizeTimestamp: normalizeTimestamp,
         localDateOfTimestamp: localDateOfTimestamp,
