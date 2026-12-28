@@ -90,6 +90,29 @@ function hideToast() {
     toastAction.onclick = null;
     clearTimeout(toastTimer);
     toastTimer = null;
+    pumpDeferredToast();
+}
+
+// PWA 新版本提醒在撤销倒计时未结束时先排队，不清撤销也不抢「撤销」按钮；撤销结束后自动补上
+const deferredToasts = [];
+let pumpingDeferredToast = false;
+
+function pumpDeferredToast() {
+    if (pumpingDeferredToast || undoState || deferredToasts.length === 0) return;
+    pumpingDeferredToast = true;
+    try {
+        const next = deferredToasts.shift();
+        next.run();
+    } finally {
+        pumpingDeferredToast = false;
+    }
+}
+
+function showToastWhenIdle(key, fn) {
+    const index = deferredToasts.findIndex(item => item.key === key);
+    if (index !== -1) deferredToasts.splice(index, 1);
+    deferredToasts.push({ key: key, run: fn });
+    pumpDeferredToast();
 }
 
 let modalResolve = null;
@@ -136,10 +159,14 @@ function captureModalState() {
         message: modalMessage.textContent,
         messageHidden: modalMessage.hidden,
         choicesHidden: modalChoices.hidden,
-        choicesHtml: modalChoices.innerHTML,
+        // 直接保存真实 DOM 节点而不是 innerHTML 字符串：innerHTML 不会序列化 input.checked 属性，
+        // 重新解析还会丢掉用户改选的值、焦点目标和事件状态，曾导致默认「合并」退回第一项「替换」
+        choiceNodes: [...modalChoices.childNodes],
         choicesLabel: modalChoices.getAttribute("aria-label"),
         inputHidden: modalInput.hidden,
         inputValue: modalInput.value,
+        inputSelectionStart: typeof modalInput.selectionStart === "number" ? modalInput.selectionStart : null,
+        inputSelectionEnd: typeof modalInput.selectionEnd === "number" ? modalInput.selectionEnd : null,
         inputPlaceholder: modalInput.placeholder,
         inputMaxLength: modalInput.maxLength,
         settingsHidden: modalSettings.hidden,
@@ -171,7 +198,7 @@ function restoreModalState(state) {
     modalTitle.textContent = state.title;
     modalMessage.textContent = state.message;
     modalMessage.hidden = state.messageHidden;
-    modalChoices.innerHTML = state.choicesHtml;
+    modalChoices.replaceChildren(...(state.choiceNodes || []));
     modalChoices.hidden = state.choicesHidden;
     modalChoices.setAttribute("aria-label", state.choicesLabel || "选项");
     modalInput.hidden = state.inputHidden;
@@ -190,7 +217,16 @@ function restoreModalState(state) {
     const target = state.focusInside;
     if (target && target.isConnected && typeof target.focus === "function") {
         target.focus();
-        if (document.activeElement === target) return;
+        if (document.activeElement === target) {
+            if (target === modalInput && typeof state.inputSelectionStart === "number" &&
+                typeof modalInput.setSelectionRange === "function") {
+                const len = modalInput.value.length;
+                const start = Math.min(state.inputSelectionStart, len);
+                const end = Math.min(state.inputSelectionEnd == null ? start : state.inputSelectionEnd, len);
+                try { modalInput.setSelectionRange(start, end); } catch (e) {}
+            }
+            return;
+        }
     }
     focusModalDefault();
 }
@@ -434,6 +470,7 @@ settingDark.addEventListener("change", function () {
 // 对外暴露入口：todo/app.js 与回归测试直接按页面全局调用这些函数
 window.TodoUI = {
     showToast: showToast,
+    showToastWhenIdle: showToastWhenIdle,
     hideToast: hideToast,
     pauseToast: pauseToast,
     resumeToast: resumeToast,

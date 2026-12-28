@@ -75,6 +75,9 @@ const suites = [
     "drag-category-boundaries.js",
     "repeat-date-details.js",
     "import-export-compat.js",
+    "modal-stack-safety.js",
+    "edit-draft-sync.js",
+    "day-undo-update.js",
 ];
 
 if (require.main === module) {

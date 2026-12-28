@@ -6,10 +6,17 @@
     navigator.serviceWorker.addEventListener("message", function (event) {
         if (!event.data || event.data.type !== "VIBE_UPDATE_READY") return;
         if (!window.TodoUI || typeof window.TodoUI.showToast !== "function") return;
-        if (typeof window.clearUndoState === "function") window.clearUndoState();
-        window.TodoUI.showToast("已更新到新版本", "刷新页面", function () {
-            window.location.reload();
-        });
+        // 撤销倒计时未结束时先排队，不清撤销也不抢占「撤销」按钮；撤销结束后自动补上刷新提示
+        const showUpdateToast = function () {
+            window.TodoUI.showToast("已更新到新版本", "刷新页面", function () {
+                window.location.reload();
+            });
+        };
+        if (typeof window.TodoUI.showToastWhenIdle === "function") {
+            window.TodoUI.showToastWhenIdle("pwa-update", showUpdateToast);
+        } else {
+            showUpdateToast();
+        }
     });
 
     window.addEventListener("load", () => {

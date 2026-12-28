@@ -45,6 +45,7 @@ let draggedTaskId = null;
 let editingId = null;
 let editDraft = null;
 let lastRenderedData = "";
+let lastRenderedDay = todayString();
 const startupIssues = {};
 let searchTimer = null;
 
@@ -831,6 +832,10 @@ function startEdit(task) {
         due: task.due,
         repeat: task.repeat,
         folderId: task.folderId,
+        error: "",
+        focusField: "text",
+        selectionStart: task.text.length,
+        selectionEnd: task.text.length,
     };
     render();
     const editInput = list.querySelector(".edit-text");
@@ -1114,6 +1119,8 @@ function renderEditRow(task, existingLi) {
             due: task.due,
             repeat: task.repeat,
             folderId: task.folderId,
+            error: "",
+            focusField: "text",
         };
 
     const form = document.createElement("div");
@@ -1123,15 +1130,20 @@ function renderEditRow(task, existingLi) {
     editError.className = "edit-error";
     editError.id = "editError";
     editError.setAttribute("role", "alert");
-    editError.hidden = true;
+    editError.textContent = draft.error || "";
+    editError.hidden = !draft.error;
 
     const editText = document.createElement("input");
     editText.className = "edit-text";
+    editText.dataset.editField = "text";
     editText.value = draft.text;
     editText.maxLength = MAX_TEXT_LENGTH;
     editText.setAttribute("aria-label", "编辑任务内容");
+    editText.setAttribute("aria-invalid", draft.error ? "true" : "false");
+    if (draft.error) editText.setAttribute("aria-describedby", "editError");
 
     const editPriority = document.createElement("select");
+    editPriority.dataset.editField = "priority";
     editPriority.setAttribute("aria-label", "编辑优先级");
     for (const [value, label] of Object.entries(PRIORITY_LABEL)) {
         const option = document.createElement("option");
@@ -1142,11 +1154,13 @@ function renderEditRow(task, existingLi) {
     editPriority.value = draft.priority;
 
     const editDue = document.createElement("input");
+    editDue.dataset.editField = "due";
     editDue.type = "date";
     editDue.value = draft.due;
     editDue.setAttribute("aria-label", "编辑截止日期（可选）");
 
     const editRepeat = document.createElement("select");
+    editRepeat.dataset.editField = "repeat";
     editRepeat.setAttribute("aria-label", "编辑重复");
     for (const [value, label] of Object.entries(REPEAT_LABEL)) {
         const option = document.createElement("option");
@@ -1157,6 +1171,7 @@ function renderEditRow(task, existingLi) {
     editRepeat.value = draft.repeat;
 
     const editFolder = makeFolderSelect(draft.folderId);
+    editFolder.dataset.editField = "folder";
 
     // 四个字段一改动就写回草稿，下一次重绘才能恢复
     function syncDraft() {
@@ -1169,6 +1184,7 @@ function renderEditRow(task, existingLi) {
     }
     editText.addEventListener("input", function () {
         syncDraft();
+        if (editDraft && editDraft.id === task.id) editDraft.error = "";
         editError.hidden = true;
         editError.textContent = "";
         editText.setAttribute("aria-invalid", "false");
@@ -1182,11 +1198,13 @@ function renderEditRow(task, existingLi) {
 
     const save = document.createElement("button");
     save.type = "button";
+    save.dataset.editField = "save";
     save.className = "btn-small";
     save.textContent = "保存";
 
     const cancel = document.createElement("button");
     cancel.type = "button";
+    cancel.dataset.editField = "cancel";
     cancel.className = "btn-secondary btn-small";
     cancel.textContent = "取消";
 
@@ -1194,6 +1212,10 @@ function renderEditRow(task, existingLi) {
         if (saveChanges) {
             const text = editText.value.trim().slice(0, MAX_TEXT_LENGTH);
             if (text === "") {
+                if (editDraft && editDraft.id === task.id) {
+                    editDraft.error = "任务内容不能为空";
+                    editDraft.focusField = "text";
+                }
                 editError.textContent = "任务内容不能为空";
                 editError.hidden = false;
                 editText.setAttribute("aria-invalid", "true");
@@ -1379,11 +1401,26 @@ window.TodoDataSummary = function () {
 };
 
 function render() {
-    // 记录本页实际呈现的数据指纹，跨标签页同步时用来分辨「只换了主题」还是「数据真变了」
+    // 记录本页实际呈现的数据指纹与日历日，跨标签页同步和跨午夜刷新时用来判断是否要重绘
     lastRenderedData = JSON.stringify([tasks, folders, sortMode]);
+    lastRenderedDay = todayString();
     const active = document.activeElement;
     const activeInList = active && list.contains(active);
     const wasEditing = editingId !== null && activeInList && Boolean(active.closest("li.editing"));
+
+    // 重建编辑行 DOM 之前先记住具体哪个控件有焦点、文字光标选区在哪，重绘后原样放回
+    let editFocusField = null;
+    if (wasEditing && editDraft && editDraft.id === editingId) {
+        const editRow = active.closest("li.editing");
+        if (editRow && editRow.dataset.id === editingId && active.dataset && active.dataset.editField) {
+            editFocusField = active.dataset.editField;
+            editDraft.focusField = editFocusField;
+            if (editFocusField === "text" && typeof active.selectionStart === "number") {
+                editDraft.selectionStart = active.selectionStart;
+                editDraft.selectionEnd = active.selectionEnd;
+            }
+        }
+    }
     const restoreFocus = (!wasEditing && activeInList)
         ? (() => {
             const row = active.closest("li[data-id]");
@@ -1491,11 +1528,20 @@ function render() {
     if (window.TodoUI) window.TodoUI.refreshSettingsSummary();
 
     if (wasEditing) {
-        const edit = list.querySelector(".edit-text");
-        if (edit && document.activeElement !== edit) {
-            const end = edit.value.length;
-            edit.focus();
-            try { edit.setSelectionRange(end, end); } catch (e) {}
+        const field = editFocusField || (editDraft && editDraft.focusField) || "text";
+        const target = list.querySelector(`li.editing [data-edit-field="${CSS.escape(field)}"]`);
+        if (target) {
+            if (document.activeElement !== target) target.focus();
+            if (field === "text" && typeof target.setSelectionRange === "function") {
+                const len = target.value.length;
+                const rawStart = editDraft && typeof editDraft.selectionStart === "number"
+                    ? editDraft.selectionStart : len;
+                const rawEnd = editDraft && typeof editDraft.selectionEnd === "number"
+                    ? editDraft.selectionEnd : rawStart;
+                const start = Math.min(rawStart, len);
+                const end = Math.min(rawEnd, len);
+                try { target.setSelectionRange(start, end); } catch (e) {}
+            }
         }
     } else if (restoreFocus) {
         const row = [...list.querySelectorAll("li[data-id]")].find(li => li.dataset.id === restoreFocus.id);
@@ -1713,6 +1759,21 @@ document.addEventListener("keydown", function (event) {
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (el && el.isContentEditable)) return;
     event.preventDefault();
     setSearchOpen(true);
+});
+
+// 非输入控件、弹窗关闭且非输入法组词时，Cmd/Ctrl+Z 触发底部撤销；输入框内保留原生文字撤销
+document.addEventListener("keydown", function (event) {
+    if (event.key !== "z" && event.key !== "Z") return;
+    if ((!event.metaKey && !event.ctrlKey) || event.altKey || event.shiftKey) return;
+    if (isComposing(event)) return;
+    const modalEl = document.querySelector("#modal");
+    if (modalEl && !modalEl.hidden) return;
+    const el = document.activeElement;
+    const tag = el ? el.tagName : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (el && el.isContentEditable)) return;
+    if (!undoState || !toastAction || toastAction.hidden || typeof toastAction.onclick !== "function") return;
+    event.preventDefault();
+    toastAction.click();
 });
 
 priorityFilter.addEventListener("change", render);
@@ -2079,6 +2140,33 @@ for (const eventName of ["online", "offline", "pageshow"]) {
         hint.textContent = hintText();
     });
 }
+
+// 跨午夜不轮询空转：对齐到「下一次午夜后 1 秒」的一次性定时器，配合回到页面/窗口聚焦时兜底检查
+function refreshIfDayChanged() {
+    if (todayString() === lastRenderedDay) return false;
+    render();
+    return true;
+}
+
+let midnightTimer = null;
+function scheduleMidnightRefresh() {
+    if (midnightTimer !== null) clearTimeout(midnightTimer);
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1, 0);
+    const delay = Math.max(1000, nextMidnight.getTime() - now.getTime());
+    midnightTimer = setTimeout(function () {
+        midnightTimer = null;
+        refreshIfDayChanged();
+        scheduleMidnightRefresh();
+    }, delay);
+}
+
+document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) refreshIfDayChanged();
+});
+window.addEventListener("focus", refreshIfDayChanged);
+window.addEventListener("pageshow", refreshIfDayChanged);
+scheduleMidnightRefresh();
 
 setTab("folders");
 syncSearchState(false);

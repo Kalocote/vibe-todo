@@ -5,6 +5,7 @@ const browserGlobals = [
     "requestAnimationFrame", "cancelAnimationFrame", "navigator", "location",
     "getComputedStyle", "alert", "URL", "File", "Blob", "crypto",
     "StorageEvent", "DragEvent", "KeyboardEvent", "MouseEvent", "DataTransfer", "Event", "Storage",
+    "MessageEvent",
     "HTMLAnchorElement", "CSS", "ResizeObserver", "FileReader",
     "HTMLElement", "Element", "Node", "fetch", "Response", "caches", "MutationObserver",
     "performance", "DOMException",
@@ -55,7 +56,7 @@ module.exports = [
         files: ["todo/ui.js", "todo/app.js"],
         languageOptions: {
             globals: Object.assign({}, baseGlobals, globalsObject([
-                "undoState", "toastTimer", "settingDark",
+                "undoState", "toastTimer", "toastAction", "settingDark",
                 "showToast", "hideToast", "pauseToast", "resumeToast",
                 "openModal", "closeModal", "askText", "askConfirm", "askChoice", "showAlert",
                 "isComposing", "syncAddPanelHeight", "clearUndoState",
