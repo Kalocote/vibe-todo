@@ -81,6 +81,7 @@ const suites = [
     "storage-recovery.js",
     "data-safety.js",
     "field-recovery.js",
+    "concurrent-tabs.js",
 ];
 
 if (require.main === module) {

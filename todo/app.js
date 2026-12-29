@@ -49,6 +49,7 @@ let lastRenderedDay = todayString();
 const startupIssues = {};
 let lastSnapshotIssueSeq = 0;
 let searchTimer = null;
+let dataVersion = 0;
 
 // 存储出问题时每次降级周期提示一次；提示文案按"空间满"和"完全不可用"区分
 window.VibeStore.onProblem(function (info) {
@@ -174,6 +175,12 @@ function loadFolders(issues) {
 const futureSchema = window.VibeStore.getState().futureSchema === true;
 let folders = futureSchema ? [] : loadFolders(startupIssues);
 let tasks = futureSchema ? [] : loadTasks(startupIssues);
+// 内存 tasks/folders 各自对应的基线快照字符串：只在从 store 重读或写盘落定时更新。
+// 不能直接用 getState() 当基线：saveSortMode 等只写非列表字段也会刷新 getState()，
+// 而内存列表仍是旧的，那样会把对方刚新增的数据误判成「本页删掉了」。
+let baseRawTasks = window.VibeStore.getState().tasks;
+let baseRawFolders = window.VibeStore.getState().folders;
+let adoptingMerged = false;
 
 // 存储可能被手工改成重复 id：读档就去重并落盘，避免 render 复用同一行产生幽灵任务
 function dedupeLoadedTasks() {
@@ -227,12 +234,54 @@ function readOnlyBlocked() {
 
 function saveTasks() {
     if (readOnlyBlocked()) return;
-    window.VibeStore.setState({ tasks: JSON.stringify(tasks) });
+    const localJson = JSON.stringify(tasks);
+    window.VibeStore.setState({ tasks: localJson }, { tasks: baseRawTasks });
+    if (!adoptingMerged && window.VibeStore.getState().tasks !== localJson) {
+        adoptMergedListsAfterSave();
+    }
+    baseRawTasks = window.VibeStore.getState().tasks;
 }
 
 function saveFolders() {
     if (readOnlyBlocked()) return;
-    window.VibeStore.setState({ folders: JSON.stringify(folders) });
+    const localJson = JSON.stringify(folders);
+    window.VibeStore.setState({ folders: localJson }, { folders: baseRawFolders });
+    if (!adoptingMerged && window.VibeStore.getState().folders !== localJson) {
+        adoptMergedListsAfterSave();
+    }
+    baseRawFolders = window.VibeStore.getState().folders;
+}
+
+// 同时改 folders 和/或 tasks 时一次原子落盘，避免先存一个触发合并重读、把内存里另一个未落盘的改动冲掉
+function saveAllState() {
+    if (readOnlyBlocked()) return;
+    const localFolders = JSON.stringify(folders);
+    const localTasks = JSON.stringify(tasks);
+    window.VibeStore.setState(
+        { folders: localFolders, tasks: localTasks, sort: sortMode },
+        { folders: baseRawFolders, tasks: baseRawTasks },
+    );
+    const saved = window.VibeStore.getState();
+    if (!adoptingMerged && (saved.folders !== localFolders || saved.tasks !== localTasks)) {
+        adoptMergedListsAfterSave();
+    }
+    baseRawFolders = window.VibeStore.getState().folders;
+    baseRawTasks = window.VibeStore.getState().tasks;
+}
+
+// setState 落盘时若合并进了其他标签页刚写入、本页 storage 事件还没处理的改动，
+// 立刻复用跨页同步把内存列表、sortMode 和界面切到合并后的权威状态（静默不弹同步提示），
+// 同时递增 dataVersion 让本次操作基于旧基线取的撤销快照失效，避免撤销把对方数据一并抹掉。
+function adoptMergedListsAfterSave() {
+    if (adoptingMerged) return;
+    adoptingMerged = true;
+    try {
+        dataVersion += 1;
+        clearUndoState();
+        syncFromStorage({ silentToast: true });
+    } finally {
+        adoptingMerged = false;
+    }
 }
 
 // 日期工具统一用 logic.js，避免两份定义漂移
@@ -545,6 +594,12 @@ function clearUndoState() {
 }
 
 function offerUndo(snapshot, message, options) {
+    // 若本次操作落盘时合并进了其他标签页的并发改动，旧快照已不再代表当前基线；
+    // 回滚它会把对方刚写入的数据一并抹掉，改为只给普通确认提示（showToast 不带 action 会清掉撤销态）
+    if (snapshot.version !== dataVersion) {
+        showToast(message);
+        return;
+    }
     clearUndoState();
 
     const settings = options || {};
@@ -591,9 +646,7 @@ function offerUndo(snapshot, message, options) {
         clearTransientState();
         ensureValidCurrentFolder();
         updateSortSelect();
-        saveFolders();
-        saveTasks();
-        saveSortMode();
+        saveAllState();
         renderFolders();
         render();
         hideToast();
@@ -607,6 +660,7 @@ function offerUndo(snapshot, message, options) {
 
 function snapshotState() {
     return {
+        version: dataVersion,
         tasks: tasks.map(t => ({ ...t })),
         folders: folders.map(f => ({ ...f })),
         currentFolder: currentFolder,
@@ -717,8 +771,7 @@ async function deleteFolder(folder) {
     folders = folders.filter(f => f.id !== folder.id);
     if (currentFolder === folder.id) currentFolder = "all";
 
-    saveTasks();
-    saveFolders();
+    saveAllState();
     ensureValidCurrentFolder();
     renderFolders();
     render();
@@ -1689,14 +1742,15 @@ for (const btn of smartBtns) {
 
 sortModeSelect.addEventListener("change", function () {
     if (readOnlyBlocked()) return;
-    if (sortModeSelect.value === "manual") {
+    sortMode = sortModeSelect.value === "manual" ? "manual" : "auto";
+    saveSortMode();
+    if (sortMode === "manual") {
         // 第一次切到手动时，先固定当前看到的顺序，并立刻落盘
         // 否则 sortMode 持久化了、order 没持久化，刷新后会回退到旧顺序
         freezeManualOrder();
         saveTasks();
     }
-    sortMode = sortModeSelect.value === "manual" ? "manual" : "auto";
-    saveSortMode();
+    updateSortSelect();
     render();
 });
 
@@ -2035,8 +2089,7 @@ function importTasks(file) {
             }
             clearTransientState();
             ensureValidCurrentFolder();
-            saveFolders();
-            saveTasks();
+            saveAllState();
             renderFolders();
             render();
             const message = mode === "merge"
@@ -2100,6 +2153,8 @@ function syncFromStorage(options) {
     const issues = {};
     folders = loadFolders(issues);
     tasks = loadTasks(issues);
+    baseRawFolders = window.VibeStore.getState().folders;
+    baseRawTasks = window.VibeStore.getState().tasks;
     sortMode = window.VibeStore.getState().sort === "manual" ? "manual" : "auto";
     dedupeLoadedTasks();
     for (const task of tasks) {

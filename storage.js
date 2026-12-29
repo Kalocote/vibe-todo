@@ -455,7 +455,12 @@
     }
 
     // 一次写入完整快照；业务旧键不再回写，只有共享主题键仍镜像给作品站。
-    function setState(patch) {
+    // 可选 bases 由持有内存列表的调用方（app.js）显式传入，标明本次 patch 是基于哪份列表快照改出来的；
+    // 未传时回退到本模块上次缓存的 state（适用于 theme 等不持有独立列表副本的调用方）。
+    function setState(patch, bases) {
+        // readState 会刷新缓存 state，先留住调用方上次读到的基线快照，供并发写三方合并使用
+        const known = state;
+        const wasAvailable = available;
         // 每次写都从当前存储重新合并：老代码/测试直接改了旧键也不会被旧缓存覆盖
         const current = readState();
         if (current.futureSchema === true) {
@@ -463,6 +468,24 @@
             return false;
         }
         const next = Object.assign({}, current, patch, { schemaVersion: SCHEMA_VERSION });
+        // 并发写防护：其他标签页已写入磁盘、但 storage 事件尚未派发到本页时，
+        // 本页传来的 tasks/folders 仍是基于旧基线改出的数组，直接覆盖会整批洗掉对方改动。
+        // 以「本页上次同步到的快照」为共同基线做列表三方合并：
+        // 本页没改动的列表字段一律采用磁盘最新值；两边都改了则逐项合并（保留新增/修改、正确保留删除）。
+        if (wasAvailable && available && known && known.futureSchema !== true) {
+            for (const field of LIST_FIELDS) {
+                if (!hasOwn(patch, field) || typeof patch[field] !== "string") continue;
+                const baseVal = bases && hasOwn(bases, field) ? bases[field] : known[field];
+                const localVal = patch[field];
+                const diskVal = current[field];
+                if (localVal === baseVal) {
+                    if (diskVal === undefined) delete next[field];
+                    else next[field] = diskVal;
+                } else if (diskVal !== baseVal) {
+                    next[field] = mergeListField(field, baseVal, localVal, diskVal);
+                }
+            }
+        }
         state = next;
         const ok = set(STATE_KEY, JSON.stringify(next));
         // 若刚才 set 内部触发了重连，state 已是合并后的权威状态；镜像它而不是旧 next.theme
