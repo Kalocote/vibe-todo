@@ -49,13 +49,28 @@ let lastRenderedDay = todayString();
 const startupIssues = {};
 let searchTimer = null;
 
-// 存储出问题时只提示一次；提示文案按"空间满"和"完全不可用"区分
+// 存储出问题时每次降级周期提示一次；提示文案按"空间满"和"完全不可用"区分
 window.VibeStore.onProblem(function (info) {
     showToast(info.kind === "quota"
         ? "保存失败：浏览器存储空间已满，本次改动只保留在当前页面"
         : "保存失败：浏览器存储不可用，本次改动只保留在当前页面");
     hint.textContent = hintText();
     if (window.TodoUI) window.TodoUI.refreshSettingsSummary();
+});
+
+// 重连写盘成功：把三方合并后的最新快照同步进界面，统一给一条恢复提示；
+// 若撤销按钮仍在倒计时则等撤销结束后再提示，不抢撤销按钮。
+window.VibeStore.onRecover(function () {
+    syncFromStorage({ silentToast: true });
+    hint.textContent = hintText();
+    if (window.TodoUI) window.TodoUI.refreshSettingsSummary();
+    if (window.TodoUI && typeof window.TodoUI.showToastWhenIdle === "function") {
+        window.TodoUI.showToastWhenIdle("storage-recovered", function () {
+            showToast("已恢复自动保存");
+        });
+    } else {
+        showToast("已恢复自动保存");
+    }
 });
 
 function issueMessage(issues, prefix) {
@@ -2054,8 +2069,9 @@ backToFolders.addEventListener("click", function () {
     window.scrollTo({ top: 0 });
 });
 
-// 其他标签页改动了数据时，同步到当前页面
-function syncFromStorage() {
+// 其他标签页改动了数据时，同步到当前页面；silentToast 供存储重连合并后统一提示复用
+function syncFromStorage(options) {
+    const opts = options || {};
     window.VibeStore.reloadState();
     if (isReadOnly()) {
         tasks = [];
@@ -2102,7 +2118,9 @@ function syncFromStorage() {
     updateSortSelect();
     renderFolders();
     render();
-    showToast(issueMessage(issues, "同步失败：") || "已同步其他标签页的改动");
+    if (!opts.silentToast) {
+        showToast(issueMessage(issues, "同步失败：") || "已同步其他标签页的改动");
+    }
 }
 
 window.addEventListener("storage", function (event) {

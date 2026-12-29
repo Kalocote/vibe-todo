@@ -78,6 +78,7 @@ const suites = [
     "modal-stack-safety.js",
     "edit-draft-sync.js",
     "day-undo-update.js",
+    "storage-recovery.js",
 ];
 
 if (require.main === module) {

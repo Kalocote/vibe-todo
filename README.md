@@ -11,7 +11,7 @@
 - `index.html`：Pages 根路径，自动跳到 `todo.html`
 - `todo.html`：待办清单页面；主题按钮放在页面标题行右侧，不设回作品站的链接
 - `todo/logic.js` / `todo/ui.js` / `todo/app.js`：纯逻辑（排序、筛选、重复任务）、弹窗与提示条、页面交互
-- `storage.js`：本地存储单一快照 `vibe-todo-state`（`schemaVersion: 2`）；旧业务键首次读档时一次性迁入并清理，只保留与作品站共享的 `vibe-theme`；任务时间字段 `createdAt` / `completedAt` 为可空 ISO 字符串
+- `storage.js`：本地存储单一快照 `vibe-todo-state`（`schemaVersion: 2`）；旧业务键首次读档时一次性迁入并清理，只保留与作品站共享的 `vibe-theme`；存储满或权限受限时降级到内存，恢复后自动三方合并重连写盘；任务时间字段 `createdAt` / `completedAt` 为可空 ISO 字符串
 - `theme.js`：深浅色切换与跨标签同步
 - `style.css`：本仓独立维护的样式
 - `manifest.webmanifest`、`sw.js`、`pwa.js`、`icons/`：PWA 应用名片、版本化离线缓存、注册脚本与图标（可装到主屏、断网可用）
@@ -36,7 +36,7 @@ python3 -m http.server 8000
 ```bash
 cd tests
 npm ci
-npm test          # 74 个套件，全部使用假数据与临时目录
+npm test          # 75 个套件，全部使用假数据与临时目录
 npm run lint      # ESLint
 npm run shot      # 重新生成预览截图到「测试下载/待办预览/」
 ```
