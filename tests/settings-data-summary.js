@@ -124,6 +124,8 @@ function check(name, ok, extra) { results.push({ name, ok: Boolean(ok), extra })
     unavail.warning && unavail.text.includes("不会保存") && unavail.hint.includes("不会保存"),
     JSON.stringify(unavail));
   await page.click("#modalOk");
+  // 上面存储已恢复但尚未重连，先落盘清空 pending，避免后续 reload 触发未保存改动离开确认
+  await page.evaluate(() => { window.VibeStore.reconnect(); });
 
   // 高版本只读快照下，概览提示只读且导入仍给出只读弹窗
   const readOnly = await page.evaluate(() => {

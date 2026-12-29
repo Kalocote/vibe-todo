@@ -47,6 +47,7 @@ let editDraft = null;
 let lastRenderedData = "";
 let lastRenderedDay = todayString();
 const startupIssues = {};
+let lastSnapshotIssueSeq = 0;
 let searchTimer = null;
 
 // 存储出问题时每次降级周期提示一次；提示文案按"空间满"和"完全不可用"区分
@@ -78,6 +79,15 @@ function issueMessage(issues, prefix) {
     if (found.length === 0) return "";
     const backupFailed = found.some(item => !item.backedUp);
     return prefix + (backupFailed ? "本地数据损坏，且备份失败" : "本地数据损坏，已备份原数据");
+}
+
+// 主快照损坏提示：按 storage.js 的序号去重，同一次损坏只提示一次；备份失败如实告知「备份失败」
+function takeSnapshotIssueMessage(prefix) {
+    if (typeof window.VibeStore.getSnapshotIssue !== "function") return "";
+    const issue = window.VibeStore.getSnapshotIssue();
+    if (!issue || issue.seq === lastSnapshotIssueSeq) return "";
+    lastSnapshotIssueSeq = issue.seq;
+    return (prefix || "") + (issue.backedUp ? "本地数据损坏，已备份原数据" : "本地数据损坏，且备份失败");
 }
 
 // 输入法还在选词时，回车/Esc 不应该触发页面操作
@@ -117,7 +127,7 @@ let legacyTaskShape = false;
 
 function loadTasks(issues) {
     const saved = window.VibeStore.getState().tasks;
-    if (saved === null) return [];
+    if (saved === null || saved === undefined) return [];
 
     try {
         const data = JSON.parse(saved);
@@ -139,7 +149,7 @@ function loadTasks(issues) {
 
 function loadFolders(issues) {
     const saved = window.VibeStore.getState().folders;
-    if (saved === null) return [];
+    if (saved === null || saved === undefined) return [];
 
     try {
         const data = JSON.parse(saved);
@@ -2073,6 +2083,7 @@ backToFolders.addEventListener("click", function () {
 function syncFromStorage(options) {
     const opts = options || {};
     window.VibeStore.reloadState();
+    const snapMessage = takeSnapshotIssueMessage(opts.silentToast ? "" : "同步失败：");
     if (isReadOnly()) {
         tasks = [];
         folders = [];
@@ -2107,6 +2118,7 @@ function syncFromStorage(options) {
     const nextData = JSON.stringify([tasks, folders, sortMode]);
     if (nextData === lastRenderedData) {
         settingDark.checked = window.VibeStore.getState().theme === "dark";
+        if (snapMessage && !opts.silentToast) showToast(snapMessage);
         return;
     }
     lastRenderedData = nextData;
@@ -2119,7 +2131,7 @@ function syncFromStorage(options) {
     renderFolders();
     render();
     if (!opts.silentToast) {
-        showToast(issueMessage(issues, "同步失败：") || "已同步其他标签页的改动");
+        showToast(snapMessage || issueMessage(issues, "同步失败：") || "已同步其他标签页的改动");
     }
 }
 
@@ -2136,6 +2148,14 @@ window.addEventListener("storage", function (event) {
     if (event.key === STORAGE_KEY || event.key === FOLDERS_KEY ||
         event.key === SORT_KEY || event.key === STATE_KEY || event.key === null) {
         syncFromStorage();
+    }
+});
+
+// 降级期间还有未落盘的改动时，关闭或刷新页面交给浏览器原生确认兜底；重连落盘后自动不再拦截
+window.addEventListener("beforeunload", function (event) {
+    if (window.VibeStore.hasUnsavedChanges) {
+        event.preventDefault();
+        event.returnValue = "";
     }
 });
 
@@ -2192,7 +2212,10 @@ updateSortSelect();
 renderFolders();
 render();
 
-if (isReadOnly()) {
+const startupSnapMessage = takeSnapshotIssueMessage("");
+if (startupSnapMessage) {
+    showToast(startupSnapMessage);
+} else if (isReadOnly()) {
     showToast("本地数据来自更新版本，当前只读，请升级后再编辑");
 } else if (!window.VibeStore.available) {
     showToast("浏览器存储不可用，改动只保留在当前页面");

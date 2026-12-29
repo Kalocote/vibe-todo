@@ -79,6 +79,7 @@ const suites = [
     "edit-draft-sync.js",
     "day-undo-update.js",
     "storage-recovery.js",
+    "data-safety.js",
 ];
 
 if (require.main === module) {

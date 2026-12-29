@@ -17,6 +17,7 @@
     const LEGACY_BUSINESS_KEYS = ["vibe-todo-tasks", "vibe-todo-folders", "vibe-todo-sort"];
     const LIST_FIELDS = ["tasks", "folders"];
     const PROBE_KEY = "__vibe-storage-probe__";
+    const BROKEN_STATE_KEY = STATE_KEY + "-broken";
 
     // available：当前改动能否持久化到 localStorage（false 时页面提示「改动不会保存」）。
     // pending：尚未确认落盘的本地写入（key -> string，value 为 null 表示待删除）。
@@ -26,6 +27,11 @@
     let state = null;
     let baseState = null;
     let reconnecting = false;
+    // 主快照损坏保护：activeCorruptRaw 记录磁盘上尚未确认备份的坏原文；
+    // snapshotIssue 记录最近一次损坏及备份结果，seq 供界面去重提示（只提示一次，不随普通刷新反复弹）。
+    let activeCorruptRaw = null;
+    let snapshotIssue = null;
+    let snapshotIssueSeq = 0;
     const pending = new Map();
     const problemHandlers = [];
     const recoverHandlers = [];
@@ -78,10 +84,71 @@
 
     // 纯读拼快照：快照优先，非空业务旧键/共享主题键覆盖对应字段（与旧版 readState 优先级完全一致）。
     // readFn 由调用方决定读真实磁盘（reconnect 合并远端用）还是读内存缓存（降级期读本地视图用）。
+    function isCorruptSnapshotRaw(raw) {
+        if (raw === null || raw === undefined) return false;
+        try {
+            const data = JSON.parse(raw);
+            return !(data && typeof data === "object" && !Array.isArray(data));
+        } catch (error) {
+            return true;
+        }
+    }
+
+    function noteSnapshotIssue(raw, backedUp, isNewEpisode) {
+        if (!isNewEpisode && snapshotIssue && snapshotIssue.raw === raw &&
+            snapshotIssue.backedUp === backedUp) {
+            return;
+        }
+        snapshotIssueSeq += 1;
+        snapshotIssue = { seq: snapshotIssueSeq, raw: raw, backedUp: backedUp };
+    }
+
+    // 覆盖主快照前的安全闸：若磁盘主快照原文损坏，必须先把它备份进 -broken。
+    // 备份写成功（或备份键里已存有这份原文）才返回 true；备份失败则磁盘坏原文一字不动并转入降级保护。
+    function ensureDiskSnapshotSafe() {
+        let raw;
+        try {
+            raw = window.localStorage.getItem(STATE_KEY);
+        } catch (error) {
+            markUnavailable("unavailable", error);
+            return false;
+        }
+        if (raw === null || !isCorruptSnapshotRaw(raw)) {
+            activeCorruptRaw = null;
+            return true;
+        }
+        const isNewEpisode = activeCorruptRaw !== raw;
+        activeCorruptRaw = raw;
+
+        try {
+            if (window.localStorage.getItem(BROKEN_STATE_KEY) === raw) {
+                memory.set(BROKEN_STATE_KEY, raw);
+                pending.delete(BROKEN_STATE_KEY);
+                noteSnapshotIssue(raw, true, isNewEpisode);
+                return true;
+            }
+        } catch (error) {
+            // 读备份键异常时继续尝试直接写入备份
+        }
+
+        try {
+            window.localStorage.setItem(BROKEN_STATE_KEY, raw);
+            memory.set(BROKEN_STATE_KEY, raw);
+            pending.delete(BROKEN_STATE_KEY);
+            noteSnapshotIssue(raw, true, isNewEpisode);
+            return true;
+        } catch (error) {
+            noteSnapshotIssue(raw, false, isNewEpisode);
+            markUnavailable(isQuotaError(error) ? "quota" : "unavailable", error);
+            return false;
+        }
+    }
+
     function composeState(readFn) {
         const merged = {};
         let version = 0;
         let snapshotTheme;
+        let corruptRaw = null;
         const raw = readFn(STATE_KEY);
         if (raw !== null && raw !== undefined) {
             try {
@@ -94,12 +161,17 @@
                             version: version,
                             themeChanged: false,
                             legacyBusiness: false,
+                            corruptRaw: null,
                         };
                     }
                     for (const field of Object.keys(data)) merged[field] = data[field];
                     snapshotTheme = merged.theme;
+                } else {
+                    corruptRaw = raw;
+                    console.warn("本地状态快照不是有效对象，改从旧 key 读取");
                 }
             } catch (error) {
+                corruptRaw = raw;
                 console.warn("本地状态快照损坏，改从旧 key 读取：", error);
             }
         }
@@ -118,6 +190,7 @@
                 const v = legacyValues[key];
                 return v !== null && v !== undefined;
             }),
+            corruptRaw: corruptRaw,
         };
     }
 
@@ -127,6 +200,32 @@
         const merged = info.value;
         if (merged.futureSchema === true) return merged;
 
+        // 主快照原文损坏：先备份坏原文到 -broken，备份成功才写回干净 v2 快照（同时尽量捞回旧业务键数据）；
+        // 备份失败则保留磁盘坏原文不动、降级到内存继续可用，等恢复后先备份再重连写盘。
+        if (info.corruptRaw !== null && info.corruptRaw !== undefined) {
+            if (!available) {
+                memory.set(STATE_KEY, JSON.stringify(merged));
+                state = merged;
+                return merged;
+            }
+            if (ensureDiskSnapshotSafe()) {
+                if (set(STATE_KEY, JSON.stringify(merged))) {
+                    for (const key of LEGACY_BUSINESS_KEYS) remove(key);
+                    activeCorruptRaw = null;
+                    if (wasAvailable && available) baseState = copyObject(merged);
+                    state = merged;
+                    return merged;
+                }
+                // 备份已成功但新快照写盘失败：set 已把新内容留在内存与 pending，走降级重连
+                state = merged;
+                return merged;
+            }
+            memory.set(STATE_KEY, JSON.stringify(merged));
+            state = merged;
+            return merged;
+        }
+
+        activeCorruptRaw = null;
         // 只在健康状态做一次性迁移写入；降级期内存视图直接返回，重连时会统一迁移落盘。
         // 写失败则保留旧键不丢数据。
         if (available && (info.version !== SCHEMA_VERSION || info.themeChanged || info.legacyBusiness)) {
@@ -186,6 +285,9 @@
         }
 
         try {
+            if (key === STATE_KEY && activeCorruptRaw !== null && !ensureDiskSnapshotSafe()) {
+                return false;
+            }
             window.localStorage.setItem(key, text);
             pending.delete(key);
             return true;
@@ -371,6 +473,9 @@
                 return false;
             }
 
+            // 磁盘主快照若损坏，先确认坏原文已备份进 -broken，才允许下面合并写盘覆盖它
+            if (!ensureDiskSnapshotSafe()) return false;
+
             const diskInfo = composeState(function (key) { return window.localStorage.getItem(key); });
             if (diskInfo.value.futureSchema === true) return false; // 高版本快照绝不覆写
             const localInfo = composeState(function (key) {
@@ -417,6 +522,7 @@
             commitMemory(merged, mergedJson);
             state = copyObject(merged);
             baseState = copyObject(merged);
+            activeCorruptRaw = null;
             available = true;
             announced = false;
             for (const handler of recoverHandlers.slice()) {
@@ -506,6 +612,12 @@
     window.VibeStore = {
         get available() {
             return available;
+        },
+        get hasUnsavedChanges() {
+            return !available && pending.size > 0;
+        },
+        getSnapshotIssue: function () {
+            return snapshotIssue ? copyObject(snapshotIssue) : null;
         },
         get: get,
         set: set,

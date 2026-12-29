@@ -27,13 +27,13 @@ npm install
 npm test
 ```
 
-它会依次跑 75 个套件，按用途分组：
+它会依次跑 76 个套件，按用途分组：
 
 - 目录与 CI：`isolation.js`、`ci-config.js`、`ci.js`、`pwa.js`、`pwa-offline-details.js`（含离线缓存与 manifest 验证）
 - 布局与视觉：`layout.js`、`mobile.js`、`narrow-layout.js`、`design-details.js`、`viewport-contrast.js`、`due-labels.js`、`contrast-colors.js`、`undo-colors.js`、`theme-polish.js`、`site-pages.js`
 - 交互与编辑：`features.js`、`improvements.js`、`edit-and-cancel.js`、`edit-row-polish.js`、`menu-keyboard.js`、`auto-generated-move.js`、`repeat-edges.js`、`drag.js`、`drag-invalid.js`、`drag-unclassified.js`、`drag-order.js`、`order.js`、`order-sync.js`、`keyed-render.js`、`render-focus.js`、`accessibility.js`、`modal-a11y.js`、`profile-modal.js`、`keyboard-sort.js`、`large-list-perf.js`、`drag-category-boundaries.js`、`repeat-date-details.js`、`modal-stack-safety.js`、`edit-draft-sync.js`、`day-undo-update.js`、`script-order.js`
 - 搜索与视图：`search-debounce.js`、`search-shortcut.js`、`smart-view.js`、`filter-results.js`、`reset-filters.js`、`filter-combo.js`、`counts-undo.js`、`toast-timers.js`、`search-smart-polish.js`
-- 数据与导入导出：`storage-unavailable.js`、`sync-polish.js`、`future-schema.js`、`import-export.js`、`import-limits.js`、`import-failures.js`、`import-errors.js`、`import-undo-edges.js`、`import-default.js`、`settings-data-summary.js`、`import-export-compat.js`、`import-undo.js`、`import-series-id.js`、`replace-folders.js`、`atomic-state.js`、`logic-and-css.js`、`corrupt-sync.js`、`duplicate-ids.js`、`theme-sync.js`、`data-model.js`、`storage-migration.js`、`timeline.js`、`polish.js`、`storage-recovery.js`
+- 数据与导入导出：`storage-unavailable.js`、`sync-polish.js`、`future-schema.js`、`import-export.js`、`import-limits.js`、`import-failures.js`、`import-errors.js`、`import-undo-edges.js`、`import-default.js`、`settings-data-summary.js`、`import-export-compat.js`、`import-undo.js`、`import-series-id.js`、`replace-folders.js`、`atomic-state.js`、`logic-and-css.js`、`corrupt-sync.js`、`duplicate-ids.js`、`theme-sync.js`、`data-model.js`、`storage-migration.js`、`timeline.js`、`polish.js`、`storage-recovery.js`、`data-safety.js`
 
 全部套件共用一次 Chrome 启动和一个本地 server；单独跑某个套件时仍会自己启动。
 
