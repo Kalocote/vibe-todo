@@ -85,6 +85,7 @@ const suites = [
     "day-undo-update.js",
     "storage-recovery.js",
     "data-safety.js",
+    "field-recovery.js",
 ];
 
 // 1. todo 专属逻辑有固定位置
@@ -131,10 +132,10 @@ check("run-all.js 包含所有回归套件", missingFromRunner.length === 0, mis
 
 // 2b. 文档与共享实现必须与同源部署的事实一致
 const todoReadme = fs.readFileSync(path.join(ROOT, "todo", "README.md"), "utf8");
-check("todo/README 声明同源共享与 76 个套件",
+check("todo/README 声明同源共享与 77 个套件",
     todoReadme.includes("同源") && todoReadme.includes("共享 localStorage")
     && !todoReadme.includes("不共享 localStorage")
-    && todoReadme.includes("76 个浏览器回归套件"),
+    && todoReadme.includes("77 个浏览器回归套件"),
     todoReadme.split("\n").slice(8, 12).join(" | "));
 
 for (const name of ["storage.js", "theme.js"]) {

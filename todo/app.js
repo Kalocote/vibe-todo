@@ -139,9 +139,10 @@ function loadTasks(issues) {
         }
         return data.map(normalizeTask).filter(Boolean);
     } catch (error) {
-        // 数据坏了也不能白屏：先备份原文，再从空列表开始
+        // 数据坏了也不能白屏：先备份原文（兜底路径，正常情况 storage.js 已先备份并自愈），再从空列表开始
         console.warn("本地任务数据损坏：", error);
-        const backedUp = window.VibeStore.set(STORAGE_KEY + "-broken", saved);
+        const rawText = typeof saved === "string" ? saved : JSON.stringify(saved);
+        const backedUp = window.VibeStore.set(STORAGE_KEY + "-broken", rawText);
         if (issues) issues.tasks = { backedUp: backedUp };
         return [];
     }
@@ -162,7 +163,8 @@ function loadFolders(issues) {
         });
     } catch (error) {
         console.warn("本地文件夹数据损坏：", error);
-        const backedUp = window.VibeStore.set(FOLDERS_KEY + "-broken", saved);
+        const rawText = typeof saved === "string" ? saved : JSON.stringify(saved);
+        const backedUp = window.VibeStore.set(FOLDERS_KEY + "-broken", rawText);
         if (issues) issues.folders = { backedUp: backedUp };
         return [];
     }
@@ -2118,7 +2120,10 @@ function syncFromStorage(options) {
     const nextData = JSON.stringify([tasks, folders, sortMode]);
     if (nextData === lastRenderedData) {
         settingDark.checked = window.VibeStore.getState().theme === "dark";
-        if (snapMessage && !opts.silentToast) showToast(snapMessage);
+        if (!opts.silentToast) {
+            const unchangedMsg = snapMessage || issueMessage(issues, "同步失败：");
+            if (unchangedMsg) showToast(unchangedMsg);
+        }
         return;
     }
     lastRenderedData = nextData;

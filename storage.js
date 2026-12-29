@@ -18,6 +18,11 @@
     const LIST_FIELDS = ["tasks", "folders"];
     const PROBE_KEY = "__vibe-storage-probe__";
     const BROKEN_STATE_KEY = STATE_KEY + "-broken";
+    const FIELD_BROKEN_KEYS = {
+        tasks: "vibe-todo-tasks-broken",
+        folders: "vibe-todo-folders-broken",
+    };
+    const LEGACY_LIST_KEYS = { "vibe-todo-tasks": "tasks", "vibe-todo-folders": "folders" };
 
     // available：当前改动能否持久化到 localStorage（false 时页面提示「改动不会保存」）。
     // pending：尚未确认落盘的本地写入（key -> string，value 为 null 表示待删除）。
@@ -27,9 +32,11 @@
     let state = null;
     let baseState = null;
     let reconnecting = false;
-    // 主快照损坏保护：activeCorruptRaw 记录磁盘上尚未确认备份的坏原文；
-    // snapshotIssue 记录最近一次损坏及备份结果，seq 供界面去重提示（只提示一次，不随普通刷新反复弹）。
+    // 主快照/字段损坏保护：activeCorruptRaw 记录磁盘上尚未确认备份的坏快照原文，
+    // activeDiskFieldSig 标记磁盘上当前正在保护的坏字段批次（用于同一次故障只提示一次）。
+    // snapshotIssue 记录最近一次损坏及备份结果，seq 供界面去重提示。
     let activeCorruptRaw = null;
+    let activeDiskFieldSig = null;
     let snapshotIssue = null;
     let snapshotIssueSeq = 0;
     const pending = new Map();
@@ -103,8 +110,92 @@
         snapshotIssue = { seq: snapshotIssueSeq, raw: raw, backedUp: backedUp };
     }
 
-    // 覆盖主快照前的安全闸：若磁盘主快照原文损坏，必须先把它备份进 -broken。
-    // 备份写成功（或备份键里已存有这份原文）才返回 true；备份失败则磁盘坏原文一字不动并转入降级保护。
+    // 列表字段（tasks/folders）合法值是「JSON 数组字符串」；null/undefined 代表尚未写入，不算损坏
+    function isCorruptFieldValue(value) {
+        if (value === null || value === undefined) return false;
+        if (typeof value !== "string") return true;
+        try {
+            return !Array.isArray(JSON.parse(value));
+        } catch (error) {
+            return true;
+        }
+    }
+
+    function rawFieldText(value) {
+        return typeof value === "string" ? value : JSON.stringify(value);
+    }
+
+    function collectCorruptFields(obj) {
+        const broken = {};
+        for (const field of LIST_FIELDS) {
+            if (!hasOwn(obj, field)) continue;
+            if (isCorruptFieldValue(obj[field])) broken[field] = rawFieldText(obj[field]);
+        }
+        return broken;
+    }
+
+    function fieldSignature(fieldBroken) {
+        const ordered = {};
+        for (const field of LIST_FIELDS) {
+            if (hasOwn(fieldBroken, field)) ordered[field] = fieldBroken[field];
+        }
+        return "fields:" + JSON.stringify(ordered);
+    }
+
+    function applyCleanFields(merged, fieldBroken) {
+        for (const field of Object.keys(fieldBroken)) merged[field] = "[]";
+    }
+
+    // 把一段坏原文安全存进指定备份键；已在备份键里则幂等认可，失败绝不把备份键塞进 pending 延后乱写
+    function backupRawKey(key, raw) {
+        try {
+            if (window.localStorage.getItem(key) === raw) {
+                memory.set(key, raw);
+                pending.delete(key);
+                return true;
+            }
+        } catch (error) {
+            // 读备份键异常时继续尝试直接写入备份
+        }
+        try {
+            window.localStorage.setItem(key, raw);
+            memory.set(key, raw);
+            pending.delete(key);
+            return true;
+        } catch (error) {
+            pending.delete(key);
+            markUnavailable(isQuotaError(error) ? "quota" : "unavailable", error);
+            return false;
+        }
+    }
+
+    // 备份 readState 合成视图（快照字段或旧业务键覆盖）里的坏字段；按签名去重，同一次故障不重复 bump seq
+    function backupFieldsForRead(fieldBroken) {
+        const sig = fieldSignature(fieldBroken);
+        const isNewEpisode = activeDiskFieldSig !== sig;
+        activeDiskFieldSig = sig;
+        let allBackedUp = true;
+        for (const field of LIST_FIELDS) {
+            if (!hasOwn(fieldBroken, field)) continue;
+            if (!backupRawKey(FIELD_BROKEN_KEYS[field], fieldBroken[field])) allBackedUp = false;
+        }
+        noteSnapshotIssue(sig, allBackedUp, isNewEpisode);
+        return allBackedUp;
+    }
+
+    // 备份失败进入降级时：内存里用干净空列表保证界面可用，磁盘上的坏字段原文与旧键一律不动
+    function degradeWithCleanFields(merged, fieldBroken) {
+        applyCleanFields(merged, fieldBroken);
+        memory.set(STATE_KEY, JSON.stringify(merged));
+        if (Object.keys(fieldBroken).length > 0) {
+            for (const key of LEGACY_BUSINESS_KEYS) memory.delete(key);
+        }
+        state = merged;
+        return merged;
+    }
+
+    // 覆盖主快照或清理旧业务键前的安全闸：磁盘上任何坏原文（整段快照、tasks/folders 字段、旧业务键）
+    // 都必须先备份到对应 -broken。备份成功（或备份键里已有这份原文）才放行；任一备份失败则磁盘原文一字不动并转降级。
     function ensureDiskSnapshotSafe() {
         let raw;
         try {
@@ -113,35 +204,69 @@
             markUnavailable("unavailable", error);
             return false;
         }
-        if (raw === null || !isCorruptSnapshotRaw(raw)) {
+        if (raw === null) {
             activeCorruptRaw = null;
+            activeDiskFieldSig = null;
             return true;
         }
-        const isNewEpisode = activeCorruptRaw !== raw;
-        activeCorruptRaw = raw;
 
+        const outerCorrupt = isCorruptSnapshotRaw(raw);
+        let outerObj = null;
+        if (!outerCorrupt) {
+            outerObj = JSON.parse(raw);
+            if (Number.isInteger(outerObj.schemaVersion) && outerObj.schemaVersion > SCHEMA_VERSION) {
+                activeCorruptRaw = null;
+                activeDiskFieldSig = null;
+                return true; // 高版本快照只读保护，不判字段损坏、不备份也不覆写
+            }
+        }
+
+        if (outerCorrupt) {
+            const isNewEpisode = activeCorruptRaw !== raw;
+            activeCorruptRaw = raw;
+            const outerBackedUp = backupRawKey(BROKEN_STATE_KEY, raw);
+            noteSnapshotIssue(raw, outerBackedUp, isNewEpisode);
+            if (!outerBackedUp) return false;
+        } else {
+            activeCorruptRaw = null;
+        }
+
+        const diskFieldBroken = {};
+        if (outerObj) {
+            for (const field of LIST_FIELDS) {
+                if (hasOwn(outerObj, field) && isCorruptFieldValue(outerObj[field])) {
+                    diskFieldBroken[field] = rawFieldText(outerObj[field]);
+                }
+            }
+        }
         try {
-            if (window.localStorage.getItem(BROKEN_STATE_KEY) === raw) {
-                memory.set(BROKEN_STATE_KEY, raw);
-                pending.delete(BROKEN_STATE_KEY);
-                noteSnapshotIssue(raw, true, isNewEpisode);
-                return true;
+            for (const legacyKey of Object.keys(LEGACY_LIST_KEYS)) {
+                const field = LEGACY_LIST_KEYS[legacyKey];
+                const legacyRaw = window.localStorage.getItem(legacyKey);
+                if (isCorruptFieldValue(legacyRaw) && !hasOwn(diskFieldBroken, field)) {
+                    diskFieldBroken[field] = legacyRaw;
+                }
             }
         } catch (error) {
-            // 读备份键异常时继续尝试直接写入备份
-        }
-
-        try {
-            window.localStorage.setItem(BROKEN_STATE_KEY, raw);
-            memory.set(BROKEN_STATE_KEY, raw);
-            pending.delete(BROKEN_STATE_KEY);
-            noteSnapshotIssue(raw, true, isNewEpisode);
-            return true;
-        } catch (error) {
-            noteSnapshotIssue(raw, false, isNewEpisode);
-            markUnavailable(isQuotaError(error) ? "quota" : "unavailable", error);
+            markUnavailable("unavailable", error);
             return false;
         }
+
+        if (Object.keys(diskFieldBroken).length > 0) {
+            const sig = fieldSignature(diskFieldBroken);
+            const isNewFieldEpisode = activeDiskFieldSig !== sig;
+            activeDiskFieldSig = sig;
+            let allBackedUp = true;
+            for (const field of LIST_FIELDS) {
+                if (!hasOwn(diskFieldBroken, field)) continue;
+                if (!backupRawKey(FIELD_BROKEN_KEYS[field], diskFieldBroken[field])) allBackedUp = false;
+            }
+            noteSnapshotIssue(sig, allBackedUp, isNewFieldEpisode);
+            if (!allBackedUp) return false;
+        } else {
+            activeDiskFieldSig = null;
+        }
+        return true;
     }
 
     function composeState(readFn) {
@@ -200,32 +325,49 @@
         const merged = info.value;
         if (merged.futureSchema === true) return merged;
 
-        // 主快照原文损坏：先备份坏原文到 -broken，备份成功才写回干净 v2 快照（同时尽量捞回旧业务键数据）；
-        // 备份失败则保留磁盘坏原文不动、降级到内存继续可用，等恢复后先备份再重连写盘。
-        if (info.corruptRaw !== null && info.corruptRaw !== undefined) {
-            if (!available) {
-                memory.set(STATE_KEY, JSON.stringify(merged));
-                state = merged;
-                return merged;
+        const outerCorrupt = info.corruptRaw !== null && info.corruptRaw !== undefined;
+        const fieldBroken = collectCorruptFields(merged);
+        const hasFieldBroken = Object.keys(fieldBroken).length > 0;
+
+        // 降级期只整理内存视图（坏字段在界面按空列表显示），磁盘坏原文与旧键一律不动
+        if (!available) {
+            if (outerCorrupt || hasFieldBroken) return degradeWithCleanFields(merged, fieldBroken);
+            return merged;
+        }
+
+        // 主快照整体损坏：先确认整段坏原文已备份到 -broken，才允许写回干净 v2 快照
+        if (outerCorrupt && !ensureDiskSnapshotSafe()) {
+            return degradeWithCleanFields(merged, fieldBroken);
+        }
+
+        // 字段级损坏（或主快照损坏叠加旧业务键坏字段）：先备份坏字段原文，再把干净字段写回主快照自愈。
+        // 只替换坏字段为 "[]"，同快照里健康的另一个字段原样保留；备份失败则保留磁盘坏原文不动并降级。
+        if (hasFieldBroken) {
+            if (!backupFieldsForRead(fieldBroken)) {
+                return degradeWithCleanFields(merged, fieldBroken);
             }
-            if (ensureDiskSnapshotSafe()) {
-                if (set(STATE_KEY, JSON.stringify(merged))) {
-                    for (const key of LEGACY_BUSINESS_KEYS) remove(key);
-                    activeCorruptRaw = null;
-                    if (wasAvailable && available) baseState = copyObject(merged);
-                    state = merged;
-                    return merged;
-                }
-                // 备份已成功但新快照写盘失败：set 已把新内容留在内存与 pending，走降级重连
-                state = merged;
-                return merged;
+            applyCleanFields(merged, fieldBroken);
+            if (set(STATE_KEY, JSON.stringify(merged))) {
+                for (const key of LEGACY_BUSINESS_KEYS) remove(key);
+                activeCorruptRaw = null;
+                activeDiskFieldSig = null;
+                if (wasAvailable && available) baseState = copyObject(merged);
             }
-            memory.set(STATE_KEY, JSON.stringify(merged));
             state = merged;
             return merged;
         }
 
         activeCorruptRaw = null;
+        activeDiskFieldSig = null;
+        if (outerCorrupt) {
+            if (set(STATE_KEY, JSON.stringify(merged))) {
+                for (const key of LEGACY_BUSINESS_KEYS) remove(key);
+                if (wasAvailable && available) baseState = copyObject(merged);
+            }
+            state = merged;
+            return merged;
+        }
+
         // 只在健康状态做一次性迁移写入；降级期内存视图直接返回，重连时会统一迁移落盘。
         // 写失败则保留旧键不丢数据。
         if (available && (info.version !== SCHEMA_VERSION || info.themeChanged || info.legacyBusiness)) {
@@ -285,7 +427,9 @@
         }
 
         try {
-            if (key === STATE_KEY && activeCorruptRaw !== null && !ensureDiskSnapshotSafe()) {
+            if (key === STATE_KEY && (activeCorruptRaw !== null || activeDiskFieldSig !== null) &&
+                !ensureDiskSnapshotSafe()) {
+                pending.set(key, text);
                 return false;
             }
             window.localStorage.setItem(key, text);
@@ -523,6 +667,7 @@
             state = copyObject(merged);
             baseState = copyObject(merged);
             activeCorruptRaw = null;
+            activeDiskFieldSig = null;
             available = true;
             announced = false;
             for (const handler of recoverHandlers.slice()) {
@@ -548,6 +693,7 @@
         const field = LEGACY_FIELDS[key];
         if (!field) return null;
         const resolved = (value === null || value === undefined) ? get(key) : value;
+        const corruptFieldVal = LIST_FIELDS.includes(field) && isCorruptFieldValue(resolved);
 
         if (!available) {
             // 降级期收到旧键事件：先和本地未保存改动合并，绝不直接用远端字符串冲掉本地新增
@@ -555,8 +701,9 @@
             if (currentLocal.futureSchema === true) return null;
             const baseVal = baseState ? baseState[field] : undefined;
             const next = copyObject(currentLocal);
-            let nextVal = resolved;
-            if (LIST_FIELDS.includes(field) && currentLocal[field] !== baseVal && resolved !== baseVal) {
+            let nextVal = corruptFieldVal ? "[]" : resolved;
+            if (!corruptFieldVal && LIST_FIELDS.includes(field) &&
+                currentLocal[field] !== baseVal && resolved !== baseVal) {
                 nextVal = mergeListField(field, baseVal, currentLocal[field], resolved);
             } else if ((field === "sort" || field === "theme") && currentLocal[field] !== baseVal) {
                 nextVal = currentLocal[field];
@@ -565,6 +712,10 @@
             else next[field] = nextVal;
             next.schemaVersion = SCHEMA_VERSION;
             state = next;
+            if (corruptFieldVal) {
+                const backedUp = backupRawKey(FIELD_BROKEN_KEYS[field], rawFieldText(resolved));
+                noteSnapshotIssue("legacy:" + field + ":" + rawFieldText(resolved), backedUp, true);
+            }
             set(STATE_KEY, JSON.stringify(next));
             return field;
         }
@@ -583,8 +734,21 @@
 
         const next = Object.assign({}, readState());
         if (next.futureSchema === true) return null;
-        if (resolved === null) delete next[field];
-        else next[field] = resolved;
+        if (corruptFieldVal) {
+            const backedUp = backupRawKey(FIELD_BROKEN_KEYS[field], rawFieldText(resolved));
+            noteSnapshotIssue("legacy:" + field + ":" + rawFieldText(resolved), backedUp, true);
+            next[field] = "[]";
+            next.schemaVersion = SCHEMA_VERSION;
+            state = next;
+            if (!backedUp) {
+                set(STATE_KEY, JSON.stringify(next));
+                return field;
+            }
+        } else if (resolved === null) {
+            delete next[field];
+        } else {
+            next[field] = resolved;
+        }
         next.schemaVersion = SCHEMA_VERSION;
         state = next;
         if (set(STATE_KEY, JSON.stringify(next)) && available) baseState = copyObject(next);

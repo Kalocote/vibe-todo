@@ -80,6 +80,7 @@ const suites = [
     "day-undo-update.js",
     "storage-recovery.js",
     "data-safety.js",
+    "field-recovery.js",
 ];
 
 if (require.main === module) {
