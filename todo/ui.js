@@ -85,6 +85,9 @@ function showToast(text, actionLabel, action) {
 }
 
 function hideToast() {
+    // 提示条一旦隐藏就不能再保留不可见的撤销状态：否则残留 timer 会在后台跑，
+    // 且 pumpDeferredToast 会一直因为 undoState 非空而卡住排队的提示
+    clearUndoState();
     toast.hidden = true;
     toastAction.hidden = true;
     toastAction.onclick = null;

@@ -82,6 +82,7 @@ const suites = [
     "data-safety.js",
     "field-recovery.js",
     "concurrent-tabs.js",
+    "undo-toast-safety.js",
 ];
 
 if (require.main === module) {
