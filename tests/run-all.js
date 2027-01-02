@@ -83,6 +83,7 @@ const suites = [
     "field-recovery.js",
     "concurrent-tabs.js",
     "undo-toast-safety.js",
+    "pwa-reload-e2e.js",
 ];
 
 if (require.main === module) {

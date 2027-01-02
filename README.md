@@ -16,6 +16,7 @@
 - `style.css`：本仓独立维护的样式
 - `manifest.webmanifest`、`sw.js`、`pwa.js`、`icons/`：PWA 应用名片、版本化离线缓存、注册脚本与图标（可装到主屏、断网可用）
 - `tests/`：浏览器回归测试、截图脚本与说明
+- `MANUAL-CHECKLIST.md`：真实浏览器人工走查清单（双窗口并发、深浅色、PWA 安装/离线/换版、键盘与 VoiceOver），大版本上线后或定期验收用
 - `.github/workflows/todo-tests.yml`：push / PR 到 `main` 时运行 ESLint、同源 `theme.js` 漂移检查与全量浏览器测试
 - `.github/workflows/pages.yml`：自有 Pages 部署 workflow（Node 24 系列 action，避免平台的 Node 20 弃用告警）
 
@@ -36,7 +37,7 @@ python3 -m http.server 8000
 ```bash
 cd tests
 npm ci
-npm test          # 79 个套件，全部使用假数据与临时目录
+npm test          # 80 个套件，全部使用假数据与临时目录
 npm run lint      # ESLint
 npm run shot      # 重新生成预览截图到「测试下载/待办预览/」
 ```

@@ -19,6 +19,7 @@ const date = offset => {
 
 // 等字体加载、合成器帧与光栅缓存稳定：连续两帧字节一致才落盘，避免首帧预热导致哈希漂移
 async function stableShot(page, filePath, options) {
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.evaluate(() => document.fonts ? document.fonts.ready.then(() => {}) : Promise.resolve());
   let prev = Buffer.from(await page.screenshot(Object.assign({ path: filePath, animations: "disabled" }, options)));
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -36,6 +37,10 @@ async function stableShot(page, filePath, options) {
   const browser = await helpers.launchBrowser();
   try {
     const page = await browser.newPage();
+    // 关掉 Chrome 的滚动位置自动恢复：避免 reload 时按尚未排完的页面高度钳制 scrollY，导致跨次截图偏移不一致
+    await page.evaluateOnNewDocument(() => {
+      if ("scrollRestoration" in window.history) window.history.scrollRestoration = "manual";
+    });
 
     await page.goto(`http://127.0.0.1:${port}/todo.html`, { waitUntil: "load" });
     await page.evaluate(payload => {
